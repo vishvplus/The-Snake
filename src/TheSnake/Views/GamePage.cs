@@ -384,7 +384,7 @@ public sealed class GamePage : ToyPage
         card.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
         var scroll = new ScrollView { Content = card };
         var panel = new Grid { IsVisible = false, BackgroundColor = Colors.Black.WithAlpha(0.45f), Children = { scroll } };
-        Kit.Centre(panel, 400, 20, side => card.Margin = new Thickness(side, 20));
+        (card.Margin, card.MaximumWidthRequest) = (20, 440);
         return panel;
     }
 

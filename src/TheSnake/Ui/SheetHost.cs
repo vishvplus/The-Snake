@@ -54,7 +54,7 @@ public sealed class SheetHost : Grid
         Children.Add(_card);
 
         // Full width on phones, a centred 560 dp sheet on tablets.
-        Kit.Centre(this, 560, 0, side => _card.Margin = new Thickness(side, 0));
+        _card.MaximumWidthRequest = 560;
     }
 
     public bool IsOpen => _pending is not null;
