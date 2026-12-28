@@ -1,55 +1,36 @@
 # The Snake
 
-The Snake is a phone game for Android. You steer a snake made of painted wooden beads around a tray with pegs along the edge. Eating fruit makes it longer, and biting your own tail ends the run.
+The old phone game, played with a wooden toy snake. Steer it to the fruit, get longer, and don't run into yourself.
 
-It is not on Google Play yet. When it is, you will need Android 7.0 or later.
+It is free on Android phones and tablets running Android 7.0 or newer. It is not on Google Play yet.
 
-## Levels
+## What you can play
 
-Level 1 asks for 5 fruit. Later levels ask for up to 25, and some put wooden blocks in the way. On most levels you can leave through one side of the board and come back on the other, but every fifth level has solid walls.
+- **Levels:** Eat enough fruit to clear the board. Score well and you get up to three stars.
+- **Endless:** Keep going until you crash, then try to beat your best score.
+- **Retro 97:** Plain green screen, square snake, 1997 rules. Pick a maze and a speed from 1 to 9.
+- **Nearby Battle:** Up to four people in the same room, each on their own phone. The last snake left wins. If two minutes run out first, the longest snake wins.
+- **Daily Run:** Everyone gets the same board that day, and only your first try counts. It opens at level 10.
+- **Weekly Arena:** A different board every week, with blocks in the way. It opens at level 15.
 
-Clearing a level earns one to three stars, depending on your score. You score more by eating the next fruit quickly. The home screen shows the levels as a trail, and your snake grows along it by one bead for each level you clear.
+When you finish a run in any mode except Levels and Nearby Battle, you can send a friend a code so they can play the same board.
 
-## Other modes
+## How to steer
 
-| Mode | What you do | Opens at |
-| --- | --- | --- |
-| Endless | Play until you crash. | Start |
-| Retro 97 | Play by the 1997 phone rules on a green screen, with seven boards and nine speeds. | Start |
-| Nearby Battle | Play against one to three people in the same room. The last snake left wins, or the longest one after two minutes. | Start |
-| Daily Run | Play the same board as everyone else that day. Only your first try counts. | Level 10 |
-| Weekly Arena | Play a board with blocks that changes every week. | Level 15 |
+Use the round pad with either thumb, or turn the pad off and swipe. You can change this from the pause screen in the middle of a game.
 
-If you played version 0.3 or earlier, all of these are already open for you.
+## How to play with friends nearby
 
-After a run in any mode except levels and Nearby Battle, you can share a code. A friend who types it in gets the same board you had.
+1. Everyone opens Nearby Battle. You don't need internet, but keep Bluetooth and Wi Fi on.
+2. One person taps Create and the others tap Join.
+3. Whoever created the battle starts it when everyone is in.
 
-## Controls
+Android will ask to find nearby devices the first time. Older phones ask for location instead. Say yes, or the phones can't see each other.
 
-There is a round pad under the board. Press a side of it, or keep your thumb down and slide. It sits on the right, and you can move it to the left in Settings or while paused.
+## Ads
 
-You can also swipe on the board. If you never use the pad, choose Swipe in Settings to hide it, and then you can swipe anywhere on the screen. Keyboards and game controllers work as well.
+There is one small banner on the home screen and the result screen. You won't see ads during a game.
 
-## Looks and paint
+If you don't want the banner, you can pay once to remove it. It stays removed after updates, and on any other Android phone that uses the same Google account. There is nothing else to buy.
 
-The Toy and Night looks are open from the start. Felt opens at 10 stars, Beach at 25 and Retro 97 at 40. Besides levels, you can earn stars from three small missions that change every day.
-
-The snake comes in six colours, all open from the start.
-
-## Ads and payment
-
-There is one banner ad, at the bottom of the home and result screens. It never shows during a game, and there are no video ads.
-
-You can pay once to remove it. The purchase belongs to your Google account, so it stays after updates and works on your other Android phones. Nothing else in the game costs money.
-
-## Nearby Battle permissions
-
-Nearby Battle connects phones over Bluetooth and Wi Fi, without internet. Android will ask you to allow nearby devices, or location on older versions, the first time you create or join a battle.
-
-## If the game crashes
-
-The next time you open it, it offers to share a short error report. The report stays on your phone unless you share it.
-
-## License
-
-Copyright (c) 2026 VISHVPlus. All rights reserved. You can read the code on GitHub, but you may not copy, build, change or redistribute it. The full terms are in [LICENSE](LICENSE).
+Copyright (c) 2026 VISHVPlus. All rights reserved. See the [license](LICENSE).
