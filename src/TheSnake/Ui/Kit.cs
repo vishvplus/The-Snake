@@ -17,7 +17,7 @@ public sealed class ToyButton : Grid
         _depth = height > 52 ? 6 : 4;
         double radius = height > 52 ? 16 : 14;
         HeightRequest = height + _depth;
-        _face = new Grid { InputTransparent = true, CascadeInputTransparent = true, Margin = new Thickness(0, 0, 0, _depth) };
+        _face = new Grid { Margin = new Thickness(0, 0, 0, _depth) };
 
         var edge = new Border { StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = radius }, Margin = new Thickness(0, _depth, 0, 0) };
         edge.SetDynamicResource(BackgroundColorProperty, main ? "AccentEdge" : "Stroke");
