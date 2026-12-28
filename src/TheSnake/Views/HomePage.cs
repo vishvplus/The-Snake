@@ -317,8 +317,8 @@ public sealed class HomePage : ToyPage
             return
             [
                 Kit.Strong("Today's missions, one star each"),
-                Kit.Panel(missions),
-                Kit.Panel(bests),
+                Kit.Panel(missions, "Surface"),
+                Kit.Panel(bests, "Surface"),
                 Kit.Secondary("Leaderboards", () => h.Close("boards")),
                 Kit.Secondary("Play a friend's code", () => h.Close("code")),
             ];
@@ -339,7 +339,7 @@ public sealed class HomePage : ToyPage
         var next = Progression.LookUnlocks.FirstOrDefault(l => !Progression.IsLookOpen(Progress, l.Look));
         return next.Look is null
             ? $"You have {stars} stars and every look is open."
-            : $"You have {stars} stars. {next.Stars - stars} more open the {next.Look} look.";
+            : $"You have {(stars == 1 ? "1 star" : $"{stars} stars")}. {next.Stars - stars} more open the {next.Look} look.";
     }
 
     private async Task ShowBoardsAsync()

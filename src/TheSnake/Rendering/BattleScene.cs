@@ -22,6 +22,9 @@ public sealed class BattleScene : IDisposable
 
     public Look Look { get; set; } = Look.Toy;
 
+    /// <summary>The clock, with a row for up to four players under it.</summary>
+    private const float HudHeight = 98;
+
     public GameLayout Layout { get; private set; } = GameLayout.For(432, 700, BattleEngine.BoardWidth, BattleEngine.BoardHeight, false, false);
 
     public int LocalPlayer { get; set; }
@@ -69,7 +72,7 @@ public sealed class BattleScene : IDisposable
             _toys = new ToyBox(density);
         }
 
-        Layout = GameLayout.For(width, height, Snapshot?.Width ?? BattleEngine.BoardWidth, Snapshot?.Height ?? BattleEngine.BoardHeight, pad, leftHand);
+        Layout = GameLayout.For(width, height, Snapshot?.Width ?? BattleEngine.BoardWidth, Snapshot?.Height ?? BattleEngine.BoardHeight, pad, leftHand, HudHeight);
     }
 
     public void DrawStill(SKCanvas c)

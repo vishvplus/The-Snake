@@ -192,7 +192,7 @@ public sealed class SettingsPage : ToyPage
 
         var main = SKColor.Parse(look.Paint);
         var accent = SKColor.Parse(look.PaintAccent);
-        float y0 = h * (board ? 0.62f : 0.5f), step = 15, x0 = w / 2 - step * 1.7f;
+        float y0 = h * (board ? 0.62f : 0.5f), step = 15, x0 = w / 2 - step * 2.4f;
         for (int i = 3; i >= 0; i--)
         {
             TrailArt.Shade(c, toys, look, x0 + (3 - i) * step, y0, 11);

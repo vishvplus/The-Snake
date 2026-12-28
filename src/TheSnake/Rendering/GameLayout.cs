@@ -24,7 +24,7 @@ public sealed record GameLayout(
 
     public bool HasPad => PadRadius > 0;
 
-    public static GameLayout For(float width, float height, int cols, int rows, bool pad, bool leftHand)
+    public static GameLayout For(float width, float height, int cols, int rows, bool pad, bool leftHand, float hud = HudHeight)
     {
         bool landscape = width > height;
         float cell, bx, by, hudX, hudW, zx, zy, zw, zh;
@@ -37,15 +37,15 @@ public sealed record GameLayout(
             bx = left + (free - cell * cols) / 2;
             by = (height - cell * rows) / 2;
             (hudX, hudW) = (leftHand ? 0 : width - PanelWidth, PanelWidth);
-            (zx, zy, zw, zh) = (hudX, HudHeight, PanelWidth, height - HudHeight);
+            (zx, zy, zw, zh) = (hudX, hud, PanelWidth, height - hud);
         }
         else
         {
             // Short phones give the board more room and the pad less.
             float steering = pad ? Math.Clamp(height * 0.27f, 150, 212) : Math.Clamp(height * 0.14f, 64, 120);
-            cell = Math.Min(Math.Min((width - Margin * 2) / cols, (height - HudHeight - Margin - steering) / rows), 48);
+            cell = Math.Min(Math.Min((width - Margin * 2) / cols, (height - hud - Margin - steering) / rows), 48);
             bx = (width - cell * cols) / 2;
-            by = HudHeight;
+            by = hud;
             (hudX, hudW) = (0, width);
             (zx, zy, zw) = (0, by + cell * rows + Margin, width);
             zh = height - zy;
