@@ -43,7 +43,7 @@ public sealed class SheetHost : Grid
             StrokeThickness = 0,
             StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(24, 24, 0, 0) },
             Padding = new Thickness(24, 12, 24, 28),
-            Content = new ScrollView { Content = new VerticalStackLayout { Spacing = 0, Children = { grabber, _body } } },
+            Content = new ScrollView { VerticalOptions = LayoutOptions.Start, Content = new VerticalStackLayout { Spacing = 0, Children = { grabber, _body } } },
         };
         _card.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
 

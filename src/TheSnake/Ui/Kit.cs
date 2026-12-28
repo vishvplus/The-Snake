@@ -172,10 +172,10 @@ public static class Kit
         return row;
     }
 
-    public static Border Panel(View content)
+    public static Border Panel(View content, string color = "SurfaceRaised")
     {
         var panel = new Border { Content = content, Padding = new Thickness(16, 14), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 16 } };
-        panel.SetDynamicResource(VisualElement.BackgroundColorProperty, "SurfaceRaised");
+        panel.SetDynamicResource(VisualElement.BackgroundColorProperty, color);
         return panel;
     }
 
