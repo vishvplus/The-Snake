@@ -174,8 +174,8 @@ public sealed class GameEngineTests
     {
         var engine = Modern();
         Assert.AreEqual(220, engine.TickLengthMs);
-        EatFoodTimes(engine, 10);
-        Assert.AreEqual(190, engine.TickLengthMs);
+        EatFoodTimes(engine, 7); // Before the first power up, which may be Slow Time.
+        Assert.AreEqual(199, engine.TickLengthMs);
     }
 
     [TestMethod]

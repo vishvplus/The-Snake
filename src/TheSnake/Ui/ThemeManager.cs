@@ -1,49 +1,62 @@
+using SkiaSharp;
 using TheSnake.Rendering;
 using TheSnake.Services;
 
 namespace TheSnake.Ui;
 
-/// <summary>Pushes the chosen theme's colours into the app resources so every screen and sheet follows it.</summary>
+/// <summary>Pushes the chosen look's colours into the app resources so every screen and sheet follows it.</summary>
 public static class ThemeManager
 {
-    public static Theme Current { get; private set; } = Theme.All[0];
+    public static Look Current { get; private set; } = Look.Toy;
 
     public static event EventHandler? Changed;
 
-    public static void ApplySaved() => Apply(Theme.Get(ServiceHelper.Get<AppSettings>().Theme));
-
-    public static void Apply(Theme theme)
+    public static void ApplySaved()
     {
-        Current = theme;
-        var resources = Application.Current?.Resources;
-        if (resources is null)
+        var settings = ServiceHelper.Get<AppSettings>();
+        Apply(Look.Get(settings.Look).WithPaint(settings.Paint));
+    }
+
+    public static void Apply(Look look)
+    {
+        if (Application.Current is not { } app)
         {
             return;
         }
 
-        resources["Bg"] = theme.Background;
-        resources["Surface"] = theme.Surface;
-        resources["SurfaceRaised"] = theme.SurfaceRaised;
-        resources["Stroke"] = theme.Stroke;
-        resources["Accent"] = theme.Accent;
-        resources["OnAccent"] = theme.OnAccent;
-        resources["Text"] = theme.Text;
-        resources["Muted"] = theme.MutedText;
-        resources["Highlight"] = theme.Golden;
-
-        if (Application.Current is { } app)
-        {
-            app.UserAppTheme = theme.IsLight ? AppTheme.Light : AppTheme.Dark;
-        }
+        Current = look;
+        var r = app.Resources;
+        r["Bg"] = Color.FromArgb(look.Table);
+        r["Surface"] = Color.FromArgb(look.Surface);
+        r["SurfaceRaised"] = Color.FromArgb(look.Panel);
+        r["Stroke"] = Color.FromArgb(look.Edge);
+        r["Accent"] = Color.FromArgb(look.Accent);
+        r["AccentEdge"] = Color.FromArgb(look.AccentEdge);
+        r["OnAccent"] = Color.FromArgb(look.OnAccent);
+        r["Text"] = Color.FromArgb(look.Text);
+        r["Muted"] = Color.FromArgb(look.Muted);
+        r["Track"] = Color.FromArgb(look.Track);
+        r["Chosen"] = Color.FromArgb(look.Chosen);
+        app.UserAppTheme = look.IsLight ? AppTheme.Light : AppTheme.Dark;
 
 #if ANDROID
-        // Dark status bar icons on light themes, light icons on dark ones.
-        if (Platform.CurrentActivity?.Window is { } window)
+        // Dark status bar icons on light looks, light icons on dark ones.
+        if (Platform.CurrentActivity?.Window is { } window
+            && AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
         {
-            if (AndroidX.Core.View.WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
+            controller.AppearanceLightStatusBars = look.IsLight;
+            controller.AppearanceLightNavigationBars = look.IsLight;
+
+            // Android 15 and later draw the page behind the bars. Older versions need their colour set, and can
+            // only show dark icons on a light navigation bar from Android 8.1.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
             {
-                controller.AppearanceLightStatusBars = theme.IsLight;
-                controller.AppearanceLightNavigationBars = theme.IsLight;
+                var table = Android.Graphics.Color.ParseColor(look.Table);
+                window.SetStatusBarColor(table);
+                if (OperatingSystem.IsAndroidVersionAtLeast(27))
+                {
+                    window.SetNavigationBarColor(table);
+                }
             }
         }
 #endif

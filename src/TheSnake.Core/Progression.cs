@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TheSnake.Core;
 
 public enum MissionKind
@@ -18,13 +20,11 @@ public sealed class Mission
 
     public int Progress { get; set; }
 
-    public int RewardXp { get; set; }
-
     public bool Done => Progress >= Target;
 
     public string Text => Kind switch
     {
-        MissionKind.EatFood => $"Eat {Target} food",
+        MissionKind.EatFood => $"Eat {Target} fruit",
         MissionKind.ReachCombo => $"Reach combo x{Target}",
         MissionKind.UsePowerUps => $"Use {Target} power ups",
         MissionKind.ScoreInOneRun => $"Score {Target} in one run",
@@ -36,7 +36,17 @@ public sealed class Mission
 /// <summary>Everything the player has earned. Saved as JSON.</summary>
 public sealed class PlayerProgress
 {
-    public int Xp { get; set; }
+    /// <summary>Which version of the save this is. 0 means it was written before the level trail (0.3 or older).</summary>
+    public int Version { get; set; }
+
+    /// <summary>True for people who played before the trail. Everything they could already use stays open.</summary>
+    public bool EarlyPlayer { get; set; }
+
+    /// <summary>Best stars for each cleared level.</summary>
+    public Dictionary<int, int> LevelStars { get; set; } = [];
+
+    /// <summary>One star for each mission done.</summary>
+    public int MissionStars { get; set; }
 
     public Dictionary<string, int> Best { get; set; } = [];
 
@@ -55,60 +65,61 @@ public sealed class PlayerProgress
     public int TotalRuns { get; set; }
 
     public int TotalFoods { get; set; }
+
+    /// <summary>The next level to play, which is also where the snake's head sits on the trail.</summary>
+    [JsonIgnore]
+    public int CurrentLevel => LevelStars.Count == 0 ? 1 : LevelStars.Keys.Max() + 1;
+
+    [JsonIgnore]
+    public int TotalStars => LevelStars.Values.Sum() + MissionStars;
 }
 
-public sealed record RunSummary(GameMode Mode, string BestKey, int Score, int FoodsEaten, int MaxCombo, int PowerUpsTaken, int NearMisses);
+public sealed record RunSummary(GameMode Mode, string BestKey, int Score, int FoodsEaten, int MaxCombo, int PowerUpsTaken, int NearMisses,
+    int Level = 0, bool Cleared = false, int Goal = 0);
 
 public sealed record RunReward(
-    int XpGained,
-    int OldLevel,
-    int NewLevel,
     bool NewBest,
     int PreviousBest,
+    int Stars,
+    bool TrailGrew,
     IReadOnlyList<Mission> MissionsCompleted,
-    IReadOnlyList<string> Unlocked,
+    IReadOnlyList<string> LooksOpened,
+    IReadOnlyList<TrailStop> StopsOpened,
     bool RankedDaily);
+
+/// <summary>A mode that opens when the snake reaches a level on the trail.</summary>
+public sealed record TrailStop(string Name, int Level);
 
 public static class Progression
 {
-    public const int MaxLevel = 50;
+    public const int SaveVersion = 4;
 
-    /// <summary>Themes and the player level that unlocks each one. All earned by playing, never sold.</summary>
-    public static readonly IReadOnlyList<(string Theme, int Level)> ThemeUnlocks =
-    [
-        // Eight themes are free from the start so nobody feels boxed in. The rest are earned by playing.
-        ("Neon LCD", 1), ("Ocean", 1), ("Sunset", 1), ("Paper", 1), ("Mono", 1),
-        ("Classic LCD", 1), ("Blue Backlight", 1), ("Night", 1),
-        ("Forest", 2), ("Candy", 3), ("Midnight", 4), ("Game Boy", 5), ("Ice", 6),
-        ("Ember", 8), ("Cyber", 10), ("Amber CRT", 12), ("Aurora", 15), ("Lava", 20),
-    ];
+    public static readonly TrailStop DailyRun = new("Daily Run", 10);
+    public static readonly TrailStop WeeklyArena = new("Weekly Arena", 15);
+    public static readonly TrailStop NearbyBattle = new("Nearby Battle", 20);
 
-    /// <summary>XP needed to go from level n to n + 1. Each level needs 10 percent more.</summary>
-    public static int XpForNextLevel(int level) => (int)Math.Round(100 * Math.Pow(1.1, level - 1));
+    public static readonly IReadOnlyList<TrailStop> Stops = [DailyRun, WeeklyArena, NearbyBattle];
 
-    public static int LevelForXp(int xp)
+    /// <summary>Looks and the stars that open each one. All earned by playing, never sold.</summary>
+    public static readonly IReadOnlyList<(string Look, int Stars)> LookUnlocks =
+        [("Toy", 0), ("Night", 0), ("Felt", 10), ("Beach", 25), ("Retro 97", 40)];
+
+    public static bool IsOpen(PlayerProgress progress, TrailStop stop) =>
+        progress.EarlyPlayer || progress.CurrentLevel >= stop.Level;
+
+    public static bool IsLookOpen(PlayerProgress progress, string look) =>
+        progress.EarlyPlayer || LookUnlocks.Any(l => l.Look == look && progress.TotalStars >= l.Stars);
+
+    /// <summary>Brings an older save up to date. People who already played keep every mode and look open.</summary>
+    public static void Upgrade(PlayerProgress progress)
     {
-        int level = 1;
-        while (level < MaxLevel && xp >= XpForNextLevel(level))
+        if (progress.Version >= SaveVersion)
         {
-            xp -= XpForNextLevel(level);
-            level++;
+            return;
         }
 
-        return level;
-    }
-
-    /// <summary>Progress through the current level, from 0 to 1.</summary>
-    public static double LevelFraction(int xp)
-    {
-        int level = 1;
-        while (level < MaxLevel && xp >= XpForNextLevel(level))
-        {
-            xp -= XpForNextLevel(level);
-            level++;
-        }
-
-        return level >= MaxLevel ? 1 : (double)xp / XpForNextLevel(level);
+        progress.EarlyPlayer = progress.TotalRuns > 0;
+        progress.Version = SaveVersion;
     }
 
     /// <summary>Makes sure today's three missions exist. They are the same for every player on a UTC day.</summary>
@@ -127,8 +138,9 @@ public static class Progression
     public static RunReward ApplyRun(PlayerProgress progress, RunSummary run, DateOnly utcToday)
     {
         EnsureMissions(progress, utcToday);
-        int oldLevel = LevelForXp(progress.Xp);
-        int xp = run.Score / 10;
+        var looksBefore = LookUnlocks.Where(l => IsLookOpen(progress, l.Look)).Select(l => l.Look).ToList();
+        var stopsBefore = Stops.Where(s => IsOpen(progress, s)).ToList();
+        int levelBefore = progress.CurrentLevel;
 
         progress.TotalRuns++;
         progress.TotalFoods += run.FoodsEaten;
@@ -149,7 +161,7 @@ public static class Progression
             if (mission.Done)
             {
                 mission.Progress = mission.Target;
-                xp += mission.RewardXp;
+                progress.MissionStars++;
                 completed.Add(mission);
             }
         }
@@ -174,11 +186,16 @@ public static class Progression
             progress.Best[run.BestKey] = run.Score;
         }
 
-        progress.Xp = (int)Math.Min(int.MaxValue, (long)progress.Xp + xp);
-        int newLevel = LevelForXp(progress.Xp);
-        var unlocked = ThemeUnlocks.Where(t => t.Level > oldLevel && t.Level <= newLevel).Select(t => t.Theme).ToList();
+        int stars = 0;
+        if (run is { Mode: GameMode.Level, Cleared: true })
+        {
+            stars = Levels.Stars(run.Goal, run.Score);
+            progress.LevelStars[run.Level] = Math.Max(stars, progress.LevelStars.GetValueOrDefault(run.Level));
+        }
 
-        return new RunReward(xp, oldLevel, newLevel, newBest, previousBest, completed, unlocked, rankedDaily);
+        return new RunReward(newBest, previousBest, stars, progress.CurrentLevel > levelBefore, completed,
+            LookUnlocks.Where(l => IsLookOpen(progress, l.Look)).Select(l => l.Look).Except(looksBefore).ToList(),
+            Stops.Where(s => IsOpen(progress, s)).Except(stopsBefore).ToList(), rankedDaily);
     }
 
     public static bool HasPlayedDailyToday(PlayerProgress progress, DateOnly utcToday) =>
@@ -232,7 +249,7 @@ public static class Progression
                 MissionKind.PlayRuns => new[] { 3, 5, 8 }[tier],
                 _ => new[] { 2, 4, 6 }[tier],
             };
-            result.Add(new Mission { Kind = kind, Target = target, RewardXp = 50 + 50 * tier });
+            result.Add(new Mission { Kind = kind, Target = target });
         }
 
         return result;

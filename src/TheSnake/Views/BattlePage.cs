@@ -1,3 +1,6 @@
+using Microsoft.Maui.Controls.Shapes;
+using SkiaSharp;
+using TheSnake.Controls;
 using TheSnake.Core;
 using TheSnake.Core.Battle;
 using TheSnake.Rendering;
@@ -10,10 +13,10 @@ using TheSnake.Platforms.Android;
 namespace TheSnake.Views;
 
 /// <summary>
-/// Nearby Battle (spec 5.2). One phone hosts and runs the only <see cref="BattleEngine"/>; up to three others
+/// Nearby Battle. One phone hosts and runs the only <see cref="BattleEngine"/>; up to three others
 /// join over Nearby Connections, send their turns and draw the state the host sends every tick.
 /// </summary>
-public partial class BattlePage : ContentPage, IHasSheetHost
+public sealed class BattlePage : ToyPage
 {
     private enum Mode
     {
@@ -29,16 +32,15 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 
     private sealed record Player(string Name, string? EndpointId);
 
-    private const double SwipeDistance = 14;
-    private const double EdgeDeadZone = 24;
     private const int CountdownMs = 3000;
 
     private readonly INearbyService _nearby = ServiceHelper.Get<INearbyService>();
     private readonly AppSettings _settings = ServiceHelper.Get<AppSettings>();
     private readonly Feedback _feedback = ServiceHelper.Get<Feedback>();
     private readonly IFrameTicker _ticker = ServiceHelper.Get<IFrameTicker>();
-    private readonly IStoreService _store = ServiceHelper.Get<IStoreService>();
-    private readonly BattleDrawable _drawable = new();
+    private readonly BattleScene _scene = new();
+    private readonly SceneView _view = new();
+    private readonly Steering _steering;
     private readonly Dictionary<string, string> _foundHosts = [];
 
     // Host side.
@@ -56,30 +58,158 @@ public partial class BattlePage : ContentPage, IHasSheetHost
     private double _sinceStateMs;
     private double _countdownLeftMs;
     private double _lastFrameMs = -1;
-    private PointF? _swipeAnchor;
+    private SKImage? _still;
+
+    // Lobby.
+    private readonly Grid _lobby = new() { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+    private readonly Label _status = Kit.Body("");
+    private readonly Entry _name = new() { MaxLength = 12, Placeholder = "Player", FontSize = 17 };
+    private readonly Grid _choose;
+    private readonly Label _listTitle = Kit.Heading("");
+    private readonly VerticalStackLayout _list = new() { Spacing = 10 };
+    private readonly Label _listHint = Kit.Body("");
+    private readonly ToyButton _start;
+    private readonly ToyButton _cancel;
+
+    // Match.
+    private readonly Grid _play = new() { IsVisible = false };
+    private readonly Grid _header = new() { HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, Padding = new Thickness(16, 8), RowSpacing = 2 };
+    private readonly Label _timer = Kit.Heading("");
+    private readonly HorizontalStackLayout _strip = new() { Spacing = 14, HorizontalOptions = LayoutOptions.Center };
+    private readonly Label _countdown = Kit.Title("");
+    private readonly Grid _results = new() { IsVisible = false, BackgroundColor = Colors.Black.WithAlpha(0.45f) };
+    private readonly Label _resultTitle = Kit.Title("");
+    private readonly VerticalStackLayout _resultList = new() { Spacing = 8 };
+    private readonly ToyButton _rematch;
+    private readonly Label _waiting = Kit.Body("Waiting for the host to start a rematch");
 
     public BattlePage()
     {
-        InitializeComponent();
-        Arena.Drawable = _drawable;
-        NameEntry.Text = Preferences.Default.Get("battle.name", "");
-        SizeChanged += (_, _) =>
+        _steering = new Steering(_view, () => _scene.Layout);
+        _steering.Turned += Steer;
+        _steering.HeldChanged += () =>
         {
-            double side = Math.Max(20, (Width - 560) / 2);
-            LobbyBody.Padding = new Thickness(side, 8, side, 20);
-            ResultCard.Margin = new Thickness(Math.Max(20, (Width - 16 - 400) / 2), 0);
+            _scene.Held = _steering.Held;
+            Draw();
         };
-        Arena.SizeChanged += (_, _) =>
+
+        // Lobby.
+        var title = Kit.Title("Nearby Battle");
+        title.VerticalOptions = LayoutOptions.Center;
+        var top = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 14, Padding = new Thickness(20, 12, 20, 0) };
+        top.Add(Kit.Icon("Back", Icons.Back, Leave));
+        top.Add(title, 1);
+        _name.Text = Preferences.Default.Get("battle.name", "");
+        var nameBox = new Border { Content = _name, Padding = new Thickness(12, 0), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 12 } };
+        nameBox.SetDynamicResource(BackgroundColorProperty, "Chosen");
+        _choose = Kit.Pair(Kit.Primary("Host", Host), new ToyButton("Join", main: false, Join, height: 62, fontSize: 21));
+        _start = Kit.Primary("Start battle", StartMatch);
+        _cancel = Kit.Secondary("Cancel", Reset);
+        var body = new VerticalStackLayout
         {
-            _drawable.Landscape = Arena.Width > Arena.Height;
-            Arena.Invalidate();
+            Spacing = 14,
+            Children =
+            {
+                _status,
+                Kit.Panel(new VerticalStackLayout { Spacing = 8, Children = { Kit.Strong("Your name"), nameBox, Kit.Body("Two to four phones in the same room. It works without internet, over Bluetooth and Wi Fi.") } }),
+                _choose, _listTitle, _list, _listHint, _start, _cancel,
+            },
         };
+        _lobby.Add(top);
+        _lobby.Add(new ScrollView { Content = body }, 0, 1);
+
+        // Match.
+        _header.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+        _timer.HorizontalOptions = LayoutOptions.Center;
+        _timer.VerticalOptions = LayoutOptions.Center;
+        var leave = Kit.Icon("Leave", Icons.Back, Leave);
+        leave.HorizontalOptions = LayoutOptions.Start;
+        _header.Add(leave);
+        _header.Add(_timer);
+        _header.Add(_strip, 0, 1);
+        _countdown.FontSize = 84;
+        _countdown.HorizontalOptions = LayoutOptions.Start;
+        _countdown.VerticalOptions = LayoutOptions.Start;
+        _countdown.HorizontalTextAlignment = _countdown.VerticalTextAlignment = TextAlignment.Center;
+        _countdown.InputTransparent = true;
+        _countdown.IsVisible = false;
+        _rematch = Kit.Primary("Rematch", StartMatch);
+        _resultTitle.HorizontalTextAlignment = _waiting.HorizontalTextAlignment = TextAlignment.Center;
+        var card = new Border
+        {
+            Padding = 20,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 24 },
+            VerticalOptions = LayoutOptions.Center,
+            Content = new VerticalStackLayout { Spacing = 14, Children = { _resultTitle, _resultList, _rematch, _waiting, Kit.Secondary("Leave", Leave) } },
+        };
+        card.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
+        _results.Children.Add(new ScrollView { Content = card });
+        _play.Children.Add(_view);
+        _play.Children.Add(_header);
+        _play.Children.Add(_countdown);
+        _play.Children.Add(_results);
+        Layer.Children.Add(_lobby);
+        Layer.Children.Add(_play);
+
+        (body.Padding, body.MaximumWidthRequest) = (new Thickness(20, 12, 20, 20), 600);
+        (card.Margin, card.MaximumWidthRequest) = (20, 440);
+        _view.SizeChanged += (_, _) => Arrange();
         SetMode(Mode.Choose);
     }
 
-    public SheetHost Sheets => SheetLayer;
+    private void Arrange()
+    {
+        float w = (float)_view.Width, h = (float)_view.Height, d = SceneView.Density;
+        if (w <= 0 || h <= 0)
+        {
+            return;
+        }
 
-    private string MyName => BattleWire.CleanName(NameEntry.Text);
+        _scene.Look = ThemeManager.Current;
+        _scene.Resize(w, h, d, _settings.Controls == ControlScheme.DPad, _settings.LeftHand);
+        using (var surface = SKSurface.Create(new SKImageInfo((int)MathF.Ceiling(w * d), (int)MathF.Ceiling(h * d), SKColorType.Rgba8888, SKAlphaType.Premul)))
+        {
+            if (surface is null)
+            {
+                return;
+            }
+
+            surface.Canvas.Scale(d);
+            _scene.DrawStill(surface.Canvas);
+            _still?.Dispose();
+            _still = surface.Snapshot();
+        }
+
+        var l = _scene.Layout;
+        _header.Margin = new Thickness(l.HudX, 0, 0, 0);
+        _header.WidthRequest = l.HudWidth;
+        _countdown.Margin = new Thickness(l.BoardX, l.BoardY, 0, 0);
+        _countdown.WidthRequest = l.BoardWidth;
+        _countdown.HeightRequest = l.BoardHeight;
+        Steering.KeepBackGestureAway(_view, l);
+        Draw();
+    }
+
+    private void Draw()
+    {
+        if (_still is not { } still)
+        {
+            return;
+        }
+
+        float w = _scene.Layout.Width, h = _scene.Layout.Height;
+        _view.Show(SKColor.Parse(_scene.Look.Table), c =>
+        {
+            c.DrawImage(still, new SKRect(0, 0, w, h));
+            _scene.DrawBoard(c);
+            _scene.DrawPad(c);
+        });
+    }
+
+    private void OnCameBack(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(Draw);
+
+    private string MyName => BattleWire.CleanName(_name.Text);
 
     protected override void OnAppearing()
     {
@@ -92,13 +222,13 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 #if ANDROID
         KeyInput.Handler = OnKey;
 #endif
-        _drawable.Theme = Theme.Get(_settings.Theme);
-        AdGap.IsVisible = !_store.IsAdFree;
+        App.CameBack += OnCameBack;
     }
 
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        App.CameBack -= OnCameBack;
         _nearby.HostFound -= OnHostFound;
         _nearby.HostLost -= OnHostLost;
         _nearby.Connected -= OnConnected;
@@ -117,7 +247,7 @@ public partial class BattlePage : ContentPage, IHasSheetHost
             return true;
         }
 
-        OnBack(this, EventArgs.Empty);
+        Leave();
         return true;
     }
 
@@ -141,7 +271,7 @@ public partial class BattlePage : ContentPage, IHasSheetHost
         return true;
     }
 
-    private async void OnHost(object? sender, EventArgs e)
+    private async void Host()
     {
         if (!await EnsureReadyAsync())
         {
@@ -160,7 +290,7 @@ public partial class BattlePage : ContentPage, IHasSheetHost
         SetMode(Mode.Hosting);
     }
 
-    private async void OnJoin(object? sender, EventArgs e)
+    private async void Join()
     {
         if (!await EnsureReadyAsync())
         {
@@ -177,8 +307,6 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 
         SetMode(Mode.Browsing);
     }
-
-    private void OnCancel(object? sender, EventArgs e) => Reset();
 
     private void OnHostFound(object? sender, (string EndpointId, string Name) host)
     {
@@ -311,12 +439,12 @@ public partial class BattlePage : ContentPage, IHasSheetHost
             case MessageType.Start:
                 _names = [.. message.Players ?? []];
                 _myIndex = message.YourIndex;
-                _drawable.Snapshot = null;
+                _scene.Snapshot = null;
                 BeginCountdown();
                 break;
             case MessageType.State when message.State is { } state:
-                _drawable.Snapshot = state;
-                _drawable.LocalHeading = null;
+                _scene.Snapshot = state;
+                _scene.LocalHeading = null;
                 _sinceStateMs = 0;
                 if (state.Status == BattleStatus.Over && _mode != Mode.Results)
                 {
@@ -358,10 +486,6 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 
     // Match -------------------------------------------------------------------------------------------
 
-    private void OnStart(object? sender, EventArgs e) => StartMatch();
-
-    private void OnRematch(object? sender, EventArgs e) => StartMatch();
-
     private void StartMatch()
     {
         if (!_isHost)
@@ -395,20 +519,20 @@ public partial class BattlePage : ContentPage, IHasSheetHost
             }
         }
 
-        _drawable.Snapshot = BattleSnapshot.From(_engine);
+        _scene.Snapshot = BattleSnapshot.From(_engine);
         BeginCountdown();
     }
 
     private void BeginCountdown()
     {
-        _drawable.LocalPlayer = _myIndex;
-        _drawable.LocalHeading = null;
+        _scene.LocalPlayer = _myIndex;
+        _scene.LocalHeading = null;
         _accumulatorMs = 0;
         _sinceStateMs = 0;
         _countdownLeftMs = CountdownMs;
-        ResultPanel.IsVisible = false;
-        CountdownLabel.Text = "3";
-        CountdownLabel.IsVisible = true;
+        _results.IsVisible = false;
+        _countdown.Text = "3";
+        _countdown.IsVisible = true;
         SetMode(Mode.Countdown);
         _lastFrameMs = -1;
         _ticker.Start(OnFrame);
@@ -423,15 +547,15 @@ public partial class BattlePage : ContentPage, IHasSheetHost
         {
             _countdownLeftMs -= dt;
             string text = Math.Max(1, (int)Math.Ceiling(_countdownLeftMs / 1000)).ToString();
-            if (text != CountdownLabel.Text)
+            if (text != _countdown.Text)
             {
-                CountdownLabel.Text = text;
+                _countdown.Text = text;
                 _feedback.Play(Sfx.Click);
             }
 
             if (_countdownLeftMs <= 0)
             {
-                CountdownLabel.IsVisible = false;
+                _countdown.IsVisible = false;
                 SetMode(Mode.Playing);
             }
         }
@@ -449,13 +573,13 @@ public partial class BattlePage : ContentPage, IHasSheetHost
                 }
 
                 var snapshot = BattleSnapshot.From(_engine);
-                _drawable.Snapshot = snapshot;
+                _scene.Snapshot = snapshot;
                 _nearby.SendToAll(_players.Skip(1).Where(p => p.EndpointId is not null).Select(p => p.EndpointId!).ToList(), BattleWire.State(snapshot));
                 RefreshStrip();
             }
 
-            _drawable.LocalHeading = _engine.Snakes[0].Alive ? _engine.Snakes[0].NextHeading : null;
-            _drawable.Interpolation = (float)(_accumulatorMs / BattleEngine.TickMs);
+            _scene.LocalHeading = _engine.Snakes[0].Alive ? _engine.Snakes[0].NextHeading : null;
+            _scene.Slide = (float)(_accumulatorMs / BattleEngine.TickMs);
             if (_engine.Status == BattleStatus.Over)
             {
                 ShowResults(BattleSnapshot.From(_engine));
@@ -464,50 +588,45 @@ public partial class BattlePage : ContentPage, IHasSheetHost
         else if (_mode == Mode.Playing)
         {
             _sinceStateMs += dt;
-            _drawable.Interpolation = (float)(_sinceStateMs / BattleEngine.TickMs);
+            _scene.Slide = (float)(_sinceStateMs / BattleEngine.TickMs);
         }
 
-        if (_drawable.Snapshot is { } s)
+        if (_scene.Snapshot is { } s)
         {
-            TimerLabel.Text = TimeSpan.FromMilliseconds(s.RemainingMs).ToString(@"m\:ss");
+            _timer.Text = TimeSpan.FromMilliseconds(s.RemainingMs).ToString(@"m\:ss");
         }
 
-        Arena.Invalidate();
+        Draw();
     }
 
     private void ShowResults(BattleSnapshot state)
     {
         SetMode(Mode.Results);
         _ticker.Stop();
-        Arena.Invalidate();
+        Draw();
 
         bool won = state.Winner == _myIndex;
-        ResultTitle.Text = state.Winner < 0 ? "Draw!" : won ? "You win!" : $"{NameOf(state.Winner)} wins";
-        _feedback.Play(won ? Sfx.LevelUp : Sfx.Death);
+        _resultTitle.Text = state.Winner < 0 ? "A draw" : won ? "You win" : $"{NameOf(state.Winner)} wins";
+        _feedback.Play(won ? Sfx.Win : Sfx.Death);
         _feedback.Buzz(won ? 40 : 200);
 
-        ResultList.Children.Clear();
+        _resultList.Children.Clear();
         var order = state.Snakes.Select((s, i) => (s, i))
             .OrderByDescending(x => x.i == state.Winner)
             .ThenByDescending(x => x.s.Alive)
             .ThenByDescending(x => x.s.Body.Count);
         foreach (var (snake, i) in order)
         {
-            var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 10 };
-            row.Add(new BoxView { Color = _drawable.PlayerColor(i), WidthRequest = 14, HeightRequest = 14, CornerRadius = 7, VerticalOptions = LayoutOptions.Center });
-            var name = new Label { Text = NameOf(i) + (i == _myIndex ? " (you)" : ""), FontSize = 16, FontFamily = i == state.Winner ? "OpenSansSemibold" : "OpenSansRegular" };
-            name.SetDynamicResource(Label.TextColorProperty, "Text");
-            row.Add(name, 1);
-            var stats = new Label { Text = snake.Alive ? $"length {snake.Body.Count}, {snake.Kills} KO" : snake.Dropped ? "left" : $"out, {snake.Kills} KO", FontSize = 13, VerticalOptions = LayoutOptions.Center };
-            stats.SetDynamicResource(Label.TextColorProperty, "Muted");
-            row.Add(stats, 2);
-            ResultList.Children.Add(row);
+            string stats = snake.Alive ? $"length {snake.Body.Count}, {Hits(snake.Kills)}" : snake.Dropped ? "left" : $"out, {Hits(snake.Kills)}";
+            _resultList.Children.Add(PlayerRow(i, NameOf(i) + (i == _myIndex ? " (you)" : ""), stats));
         }
 
-        RematchButton.IsVisible = _isHost;
-        WaitingLabel.IsVisible = !_isHost;
-        ResultPanel.IsVisible = true;
+        _rematch.IsVisible = _isHost;
+        _waiting.IsVisible = !_isHost;
+        _results.IsVisible = true;
     }
+
+    private static string Hits(int count) => count == 1 ? "1 knockout" : $"{count} knockouts";
 
     private string NameOf(int index) => index >= 0 && index < _names.Count ? _names[index] : $"Player {index + 1}";
 
@@ -515,67 +634,32 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 
     private void Steer(Direction screenDirection)
     {
-        if (_mode != Mode.Playing || _drawable.Snapshot is not { } s || _myIndex >= s.Snakes.Count || !s.Snakes[_myIndex].Alive)
+        if (_mode != Mode.Playing || _scene.Snapshot is not { } s || _myIndex >= s.Snakes.Count || !s.Snakes[_myIndex].Alive)
         {
             return;
         }
 
-        var direction = _drawable.Landscape ? screenDirection.FromLandscapeScreen() : screenDirection;
+        var direction = _scene.Layout.Landscape ? screenDirection.FromLandscapeScreen() : screenDirection;
         if (_isHost)
         {
             _engine?.QueueTurn(0, direction);
             return;
         }
 
-        var current = _drawable.LocalHeading ?? s.Snakes[_myIndex].Heading;
+        var current = _scene.LocalHeading ?? s.Snakes[_myIndex].Heading;
         if (direction == current || direction == current.Opposite())
         {
             return;
         }
 
-        _drawable.LocalHeading = direction;
+        _scene.LocalHeading = direction;
         if (_hostEndpoint is { } host)
         {
             _nearby.Send(host, BattleWire.Turn(direction));
         }
 
-        Arena.Invalidate();
+        Draw();
     }
-
-    private void OnTouchStart(object? sender, TouchEventArgs e)
-    {
-        var p = e.Touches.FirstOrDefault();
-        bool blocked = p.X < EdgeDeadZone || p.X > Arena.Width - EdgeDeadZone || p.Y > Arena.Height - EdgeDeadZone;
-        _swipeAnchor = blocked ? null : p;
-        if (!blocked && _settings.Controls == ControlScheme.ThumbTurns && _drawable.Snapshot is { } s && _myIndex < s.Snakes.Count)
-        {
-            var basis = _drawable.LocalHeading ?? s.Snakes[_myIndex].Heading;
-            bool right = p.X > Arena.Width / 2;
-            var turn = right ? basis.TurnRight() : basis.TurnLeft();
-            Steer(_drawable.Landscape ? turn.TurnLeft() : turn);
-        }
-    }
-
-    private void OnTouchMove(object? sender, TouchEventArgs e)
-    {
-        if (_swipeAnchor is not { } anchor || _settings.Controls == ControlScheme.ThumbTurns)
-        {
-            return;
-        }
-
-        var p = e.Touches.FirstOrDefault();
-        double dx = p.X - anchor.X;
-        double dy = p.Y - anchor.Y;
-        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < SwipeDistance)
-        {
-            return;
-        }
-
-        Steer(Math.Abs(dx) > Math.Abs(dy) ? (dx > 0 ? Direction.Right : Direction.Left) : (dy > 0 ? Direction.Down : Direction.Up));
-        _swipeAnchor = p;
-    }
-
-    private void OnTouchEnd(object? sender, TouchEventArgs e) => _swipeAnchor = null;
 
 #if ANDROID
     private bool OnKey(GameKey key)
@@ -597,14 +681,12 @@ public partial class BattlePage : ContentPage, IHasSheetHost
     {
         _mode = mode;
         bool lobby = mode is Mode.Choose or Mode.Hosting or Mode.Browsing or Mode.Joining or Mode.Waiting;
-        LobbyPanel.IsVisible = lobby;
-        PlayPanel.IsVisible = !lobby;
-        PlayerStrip.IsVisible = !lobby;
-        TimerLabel.IsVisible = !lobby;
-        ChooseRow.IsVisible = mode == Mode.Choose;
-        NameEntry.IsEnabled = mode == Mode.Choose;
-        CancelButton.IsVisible = mode is Mode.Hosting or Mode.Browsing or Mode.Joining or Mode.Waiting;
-        StatusLabel.Text = mode switch
+        _lobby.IsVisible = lobby;
+        _play.IsVisible = !lobby;
+        _choose.IsVisible = mode == Mode.Choose;
+        _name.IsEnabled = mode == Mode.Choose;
+        _cancel.IsVisible = mode is Mode.Hosting or Mode.Browsing or Mode.Joining or Mode.Waiting;
+        _status.Text = mode switch
         {
             Mode.Choose => "Host on one phone, join from the others",
             Mode.Hosting => "Waiting for players to join",
@@ -628,90 +710,99 @@ public partial class BattlePage : ContentPage, IHasSheetHost
 
     private void RefreshLobby()
     {
-        ListBody.Children.Clear();
-        ListTitle.IsVisible = _mode != Mode.Choose;
-        ListHint.IsVisible = false;
-        StartButton.IsVisible = false;
+        _list.Children.Clear();
+        _listTitle.IsVisible = _mode != Mode.Choose;
+        _listHint.IsVisible = false;
+        _start.IsVisible = false;
 
         switch (_mode)
         {
             case Mode.Hosting:
-                ListTitle.Text = $"Players ({_players.Count} of {BattleEngine.MaxPlayers})";
+                _listTitle.Text = $"Players ({_players.Count} of {BattleEngine.MaxPlayers})";
                 for (int i = 0; i < _players.Count; i++)
                 {
-                    ListBody.Children.Add(PlayerRow(i, _players[i].Name, i == 0 ? "host, you" : "joined"));
+                    _list.Children.Add(PlayerRow(i, _players[i].Name, i == 0 ? "host, you" : "joined"));
                 }
 
-                ListHint.Text = "Other phones open Nearby Battle and tap Join a battle.";
-                ListHint.IsVisible = true;
-                StartButton.IsVisible = true;
-                StartButton.IsEnabled = _players.Count >= 2;
+                _listHint.Text = "Other phones open Nearby Battle and tap Join.";
+                _listHint.IsVisible = true;
+                _start.IsVisible = true;
+                _start.CanPress = _players.Count >= 2;
                 break;
 
             case Mode.Browsing:
-                ListTitle.Text = "Battles nearby";
+                _listTitle.Text = "Battles nearby";
                 foreach (var (endpoint, name) in _foundHosts)
                 {
-                    var join = Kit.Secondary($"Join {name}'s battle", (_, _) => JoinHost(endpoint));
-                    ListBody.Children.Add(join);
+                    var join = Kit.Secondary($"Join {name}'s battle", () => JoinHost(endpoint));
+                    _list.Children.Add(join);
                 }
 
-                ListHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure the host has tapped Host a battle." : "Tap a battle to join.";
-                ListHint.IsVisible = true;
+                _listHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure the host has tapped Host." : "Tap a battle to join.";
+                _listHint.IsVisible = true;
                 break;
 
             case Mode.Joining:
-                ListTitle.Text = "Connecting";
-                ListHint.Text = "Hold on, linking the phones.";
-                ListHint.IsVisible = true;
+                _listTitle.Text = "Connecting";
+                _listHint.Text = "Hold on, linking the phones.";
+                _listHint.IsVisible = true;
                 break;
 
             case Mode.Waiting:
-                ListTitle.Text = _names.Count > 0 ? $"Players ({_names.Count} of {BattleEngine.MaxPlayers})" : "Joined";
+                _listTitle.Text = _names.Count > 0 ? $"Players ({_names.Count} of {BattleEngine.MaxPlayers})" : "Joined";
                 for (int i = 0; i < _names.Count; i++)
                 {
-                    ListBody.Children.Add(PlayerRow(i, _names[i], i == 0 ? "host" : i == _myIndex ? "you" : "joined"));
+                    _list.Children.Add(PlayerRow(i, _names[i], i == 0 ? "host" : i == _myIndex ? "you" : "joined"));
                 }
 
-                ListHint.Text = "The host starts the battle.";
-                ListHint.IsVisible = true;
+                _listHint.Text = "The host starts the battle.";
+                _listHint.IsVisible = true;
                 break;
         }
     }
 
-    private View PlayerRow(int index, string name, string note)
+    /// <summary>A few beads in the player's paint, their name, and a note.</summary>
+    private static Grid PlayerRow(int index, string name, string note)
     {
         var row = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 12 };
-        row.Add(new BoxView { Color = _drawable.PlayerColor(index), WidthRequest = 18, HeightRequest = 18, CornerRadius = 9, VerticalOptions = LayoutOptions.Center });
-        var label = new Label { Text = name, FontSize = 17, FontFamily = "OpenSansSemibold", VerticalOptions = LayoutOptions.Center };
-        label.SetDynamicResource(Label.TextColorProperty, "Text");
+        var label = Kit.Strong(name);
+        label.LineBreakMode = LineBreakMode.TailTruncation;
+        row.Add(Beads(index, 4));
         row.Add(label, 1);
-        var hint = new Label { Text = $"{note}, {BattleDrawable.PatternName(index)}", FontSize = 13, VerticalOptions = LayoutOptions.Center };
-        hint.SetDynamicResource(Label.TextColorProperty, "Muted");
-        row.Add(hint, 2);
-        var card = new Border { Content = row, Padding = new Thickness(16, 12), StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 } };
-        card.SetDynamicResource(BackgroundColorProperty, "Surface");
-        card.SetDynamicResource(Border.StrokeProperty, "Stroke");
-        return card;
+        row.Add(Kit.Body(note), 2);
+        return row;
     }
+
+    private static ArtView Beads(int player, int count) => new((c, toys, _, _, h) => BattleScene.DrawSample(c, toys, player, count, h))
+    {
+        WidthRequest = count * 13 + 2,
+        HeightRequest = 22,
+        VerticalOptions = LayoutOptions.Center,
+    };
 
     private void RefreshStrip()
     {
-        PlayerStrip.Children.Clear();
-        var snapshot = _drawable.Snapshot;
+        // The strip changes when somebody grows or drops out, not every tick.
+        var snapshot = _scene.Snapshot;
+        string now = string.Join("|", _names.Select((n, i) => snapshot is not null && i < snapshot.Snakes.Count ? $"{n}{snapshot.Snakes[i].Alive}{snapshot.Snakes[i].Body.Count}" : n));
+        if (now == _stripNow)
+        {
+            return;
+        }
+
+        _stripNow = now;
+        _strip.Children.Clear();
         for (int i = 0; i < _names.Count; i++)
         {
             var state = snapshot is not null && i < snapshot.Snakes.Count ? snapshot.Snakes[i] : null;
             string status = state is null ? "" : state.Alive ? $" {state.Body.Count}" : state.Dropped ? " left" : " out";
-            var chip = new Chip(NameOf(i) + (i == _myIndex ? " (you)" : "") + status,
-                new BoxView { Color = _drawable.PlayerColor(i), WidthRequest = 12, HeightRequest = 12, CornerRadius = 6, VerticalOptions = LayoutOptions.Center })
-            {
-                IsSelected = i == _myIndex,
-                Opacity = state is { Alive: false } ? 0.5 : 1,
-            };
-            PlayerStrip.Children.Add(chip);
+            var label = Kit.Strong((i == _myIndex ? "You" : _names.Count > 2 && NameOf(i).Length > 6 ? NameOf(i)[..6] : NameOf(i)) + status);
+            label.FontSize = 16;
+            _strip.Children.Add(new HorizontalStackLayout { Spacing = 5, Opacity = state is { Alive: false } ? 0.55 : 1, Children = { Beads(i, 2), label } });
         }
     }
+
+    private string _stripNow = "";
 
     private void Reset()
     {
@@ -723,13 +814,13 @@ public partial class BattlePage : ContentPage, IHasSheetHost
         _engine = null;
         _hostEndpoint = null;
         _isHost = false;
-        _drawable.Snapshot = null;
-        ResultPanel.IsVisible = false;
-        CountdownLabel.IsVisible = false;
+        _scene.Snapshot = null;
+        _results.IsVisible = false;
+        _countdown.IsVisible = false;
         SetMode(Mode.Choose);
     }
 
-    private async void OnBack(object? sender, EventArgs e)
+    private async void Leave()
     {
         if (_mode is Mode.Countdown or Mode.Playing &&
             !await Dialogs.ConfirmAsync("Leave the battle?", _isHost ? "You are the host, so the match ends for everyone." : "Your snake will stop and stay on the board.", "Leave"))

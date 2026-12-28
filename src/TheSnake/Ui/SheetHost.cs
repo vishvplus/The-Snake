@@ -7,8 +7,7 @@ public interface IHasSheetHost
 }
 
 /// <summary>
-/// A modern bottom sheet that replaces the system alert, action sheet and prompt dialogs.
-/// It sits on top of a page, dims what is behind it, slides up, and follows the app theme.
+/// A bottom sheet used for every question and message. It dims the page, slides up and follows the app's look.
 /// </summary>
 public sealed class SheetHost : Grid
 {
@@ -20,6 +19,7 @@ public sealed class SheetHost : Grid
     public SheetHost()
     {
         IsVisible = false;
+        SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
         _backdrop = new BoxView { Color = Colors.Black, Opacity = 0 };
         var dismiss = new TapGestureRecognizer();
         dismiss.Tapped += (_, _) => Close(null);
@@ -41,9 +41,9 @@ public sealed class SheetHost : Grid
         {
             VerticalOptions = LayoutOptions.End,
             StrokeThickness = 0,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(28, 28, 0, 0) },
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(24, 24, 0, 0) },
             Padding = new Thickness(24, 12, 24, 28),
-            Content = new ScrollView { Content = new VerticalStackLayout { Spacing = 0, Children = { grabber, _body } } },
+            Content = new ScrollView { VerticalOptions = LayoutOptions.Start, Content = new VerticalStackLayout { Spacing = 0, Children = { grabber, _body } } },
         };
         _card.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
 
@@ -54,7 +54,7 @@ public sealed class SheetHost : Grid
         Children.Add(_card);
 
         // Full width on phones, a centred 560 dp sheet on tablets.
-        SizeChanged += (_, _) => _card.Margin = new Thickness(Math.Max(0, (Width - 560) / 2), 0);
+        _card.MaximumWidthRequest = 560;
     }
 
     public bool IsOpen => _pending is not null;
@@ -68,13 +68,11 @@ public sealed class SheetHost : Grid
         }
 
         _body.Children.Clear();
-        var heading = new Label { Text = title, FontFamily = "OpenSansSemibold", FontSize = 22 };
-        heading.SetDynamicResource(Label.TextColorProperty, "Text");
+        var heading = Kit.Heading(title);
         _body.Children.Add(heading);
         if (!string.IsNullOrEmpty(message))
         {
-            var text = new Label { Text = message, FontSize = 15, LineHeight = 1.2 };
-            text.SetDynamicResource(Label.TextColorProperty, "Muted");
+            var text = Kit.Body(message);
             _body.Children.Add(text);
         }
 

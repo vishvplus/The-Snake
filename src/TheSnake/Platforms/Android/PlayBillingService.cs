@@ -4,7 +4,7 @@ using TheSnake.Services;
 namespace TheSnake.Platforms.Android;
 
 /// <summary>
-/// One time "remove_ads" product through Google Play Billing (spec 9.2).
+/// One time "remove_ads" product through Google Play Billing.
 /// Google Play keeps the purchase on the player's account, so it survives updates, reinstalls and new phones.
 /// The local cache only lets the app hide ads instantly and offline.
 /// </summary>
