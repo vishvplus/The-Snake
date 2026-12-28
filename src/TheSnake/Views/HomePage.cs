@@ -64,13 +64,13 @@ public sealed class HomePage : ToyPage
         Layer.Add(_body);
         Layer.Add(new AdStrip(), 0, 1);
         Arrange(landscape: false);
-        Layer.SizeChanged += (_, _) =>
+        Layer.SizeChanged += (_, _) => Dispatcher.Dispatch(() =>
         {
             if (Layer.Width > 0)
             {
                 Arrange(Layer.Width > Layer.Height);
             }
-        };
+        });
         _shop.EntitlementChanged += (_, _) => MainThread.BeginInvokeOnMainThread(Refresh);
     }
 

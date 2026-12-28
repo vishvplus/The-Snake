@@ -152,12 +152,8 @@ public sealed class BattlePage : ToyPage
         Layer.Children.Add(_lobby);
         Layer.Children.Add(_play);
 
-        Layer.SizeChanged += (_, _) =>
-        {
-            double side = Math.Max(20, (Layer.Width - 560) / 2);
-            body.Padding = new Thickness(side, 12, side, 20);
-            card.Margin = new Thickness(Math.Max(20, (Layer.Width - 400) / 2), 20);
-        };
+        Kit.Centre(Layer, 560, 20, side => body.Padding = new Thickness(side, 12, side, 20));
+        Kit.Centre(Layer, 400, 20, side => card.Margin = new Thickness(side, 20));
         _view.SizeChanged += (_, _) => Arrange();
         SetMode(Mode.Choose);
     }
