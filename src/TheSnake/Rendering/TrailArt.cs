@@ -12,7 +12,7 @@ public sealed class TrailArt
     private readonly List<(SKPoint At, float Radius, int Level, TrailStop? Stop)> _spots = [];
     private readonly float[] _along = new float[201];
     /// <summary>Room for the head and its shadow when it sits on level 1.</summary>
-    private const float Foot = 100;
+    private float Foot => 1.72f * Bead(_height);
 
     private float _width;
     private float _height;
@@ -24,6 +24,9 @@ public sealed class TrailArt
             .Where(s => s.Gap < 8).OrderBy(s => s.Gap).FirstOrDefault();
         return (best.Level, best.Stop);
     }
+
+    /// <summary>The widest a bead may be on a map of this height.</summary>
+    private static float Bead(float height) => Math.Min(58, height * 0.14f);
 
     private SKPoint Raw(float f) => new(_width / 2 + MathF.Sin(f * 7.4f + 2.9f) * _width * 0.33f, _height - Foot - f * (_height - Foot - 44));
 
@@ -61,7 +64,7 @@ public sealed class TrailArt
         int slots = height < 330 ? 8 : 12;
         int headSlot = Math.Min(current - 1, slots - 5);
         int first = current - headSlot;
-        float d = Math.Min(Math.Min(58, height * 0.14f), _along[200] / (slots - 1) * 0.74f);
+        float d = Math.Min(Bead(height), _along[200] / (slots - 1) * 0.74f);
         var ink = SKColor.Parse(look.Muted);
         var table = SKColor.Parse(look.Table);
         var main = SKColor.Parse(look.Paint);

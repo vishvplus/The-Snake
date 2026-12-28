@@ -16,9 +16,9 @@ Clearing a level earns one to three stars, depending on your score. You score mo
 | --- | --- | --- |
 | Endless | Play until you crash. | Start |
 | Retro 97 | Play by the 1997 phone rules on a green screen, with seven boards and nine speeds. | Start |
+| Nearby Battle | Play against one to three people in the same room. The last snake left wins, or the longest one after two minutes. | Start |
 | Daily Run | Play the same board as everyone else that day. Only your first try counts. | Level 10 |
 | Weekly Arena | Play a board with blocks that changes every week. | Level 15 |
-| Nearby Battle | Play against one to three people in the same room. The last snake left wins, or the longest one after two minutes. | Level 20 |
 
 If you played version 0.3 or earlier, all of these are already open for you.
 
@@ -44,7 +44,7 @@ You can pay once to remove it. The purchase belongs to your Google account, so i
 
 ## Nearby Battle permissions
 
-Nearby Battle connects phones over Bluetooth and Wi Fi, without internet. Android will ask you to allow nearby devices, or location on older versions, the first time you host or join.
+Nearby Battle connects phones over Bluetooth and Wi Fi, without internet. Android will ask you to allow nearby devices, or location on older versions, the first time you create or join a battle.
 
 ## If the game crashes
 

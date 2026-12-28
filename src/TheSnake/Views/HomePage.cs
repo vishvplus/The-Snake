@@ -19,7 +19,7 @@ public sealed class HomePage : ToyPage
     private readonly Label _level = Kit.Heading("");
     private readonly Label _goal = Kit.Body("");
     private readonly Label _stars = Kit.Strong("");
-    private readonly Grid _more = new() { ColumnSpacing = 10 };
+    private readonly Grid _modes = new() { ColumnSpacing = 10, RowSpacing = 10 };
     private readonly Grid _body;
     private readonly View _top;
     private readonly View _bottom;
@@ -54,8 +54,7 @@ public sealed class HomePage : ToyPage
             {
                 new VerticalStackLayout { Spacing = 2, Children = { _level, _goal } },
                 Kit.Primary("Play", () => PlayLevel(Progress.CurrentLevel)),
-                Kit.Pair(Kit.Secondary("Endless", () => Start(Arenas.Endless(NewSeed()), "endless")), Kit.Secondary("Retro 97", () => _ = ChooseRetroAsync())),
-                _more,
+                _modes,
             },
         };
 
@@ -69,6 +68,7 @@ public sealed class HomePage : ToyPage
             if (Layer.Width > 0)
             {
                 Arrange(Layer.Width > Layer.Height);
+                ShowModes();
             }
         });
         _shop.EntitlementChanged += (_, _) => MainThread.BeginInvokeOnMainThread(Refresh);
@@ -179,17 +179,36 @@ public sealed class HomePage : ToyPage
         SemanticProperties.SetDescription(_map, $"Level map. You are on level {level}.");
         _map.InvalidateSurface();
 
-        var open = Progression.Stops.Where(s => Progression.IsOpen(Progress, s)).ToList();
-        _more.Children.Clear();
-        _more.ColumnDefinitions = [.. open.Select(_ => new ColumnDefinition(GridLength.Star))];
-        _more.IsVisible = open.Count > 0;
-        for (int i = 0; i < open.Count; i++)
-        {
-            var stop = open[i];
-            string name = open.Count == 3 ? stop.Name.Split(' ')[0] : stop.Name;
-            _more.Add(new ToyButton(name, main: false, () => StartStop(stop), height: 48, fontSize: 17), i);
-        }
+        ShowModes();
     }
+
+    /// <summary>
+    /// Every mode that can be played now. Nearby Battle is always here, because a friend who has just installed
+    /// the game must be able to join. Two in a row upright and three sideways, where there is less height.
+    /// </summary>
+    private void ShowModes()
+    {
+        List<ToyButton> buttons =
+        [
+            Mode("Endless", () => Start(Arenas.Endless(NewSeed()), "endless")),
+            Mode("Retro 97", () => _ = ChooseRetroAsync()),
+            Mode("Nearby Battle", () => Open(() => new BattlePage())),
+            .. Progression.Stops.Where(s => Progression.IsOpen(Progress, s)).Select(s => Mode(s.Name, () => StartStop(s))),
+        ];
+        int columns = Layer.Width > Layer.Height ? 3 : 2;
+        _modes.Children.Clear();
+        _modes.ColumnDefinitions = [.. Enumerable.Range(0, columns).Select(_ => new ColumnDefinition(GridLength.Star))];
+        _modes.RowDefinitions = [.. Enumerable.Range(0, (buttons.Count + columns - 1) / columns).Select(_ => new RowDefinition(GridLength.Auto))];
+        for (int i = 0; i < buttons.Count; i++)
+        {
+            _modes.Add(buttons[i], i % columns, i / columns);
+        }
+
+        // The last button fills its row, so there is never a gap.
+        Grid.SetColumnSpan(buttons[^1], columns - (buttons.Count - 1) % columns);
+    }
+
+    private static ToyButton Mode(string name, Action onClick) => new(name, main: false, onClick, height: 48, fontSize: 17);
 
     private static string GoalText(int level)
     {
@@ -223,8 +242,7 @@ public sealed class HomePage : ToyPage
 
     private static string Describe(TrailStop stop) =>
         stop == Progression.DailyRun ? "One board a day, the same for everyone. Your first try counts for the day."
-        : stop == Progression.WeeklyArena ? "A new board with blocks every week."
-        : "Two to four phones in the same room, last snake wins.";
+        : "A new board with blocks every week.";
 
     private async Task ShowLevelAsync(int level)
     {
@@ -245,13 +263,9 @@ public sealed class HomePage : ToyPage
         {
             Start(Arenas.DailyRun(today), "daily");
         }
-        else if (stop == Progression.WeeklyArena)
-        {
-            Start(Arenas.WeeklyArena(today), "weekly:" + Seeds.WeekKey(today));
-        }
         else
         {
-            Open(() => new BattlePage());
+            Start(Arenas.WeeklyArena(today), "weekly:" + Seeds.WeekKey(today));
         }
     }
 

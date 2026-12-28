@@ -102,7 +102,7 @@ public sealed class BattlePage : ToyPage
         _name.Text = Preferences.Default.Get("battle.name", "");
         var nameBox = new Border { Content = _name, Padding = new Thickness(12, 0), StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 12 } };
         nameBox.SetDynamicResource(BackgroundColorProperty, "Chosen");
-        _choose = Kit.Pair(Kit.Primary("Host", Host), new ToyButton("Join", main: false, Join, height: 62, fontSize: 21));
+        _choose = Kit.Pair(Kit.Primary("Create", Host), new ToyButton("Join", main: false, Join, height: 62, fontSize: 21));
         _start = Kit.Primary("Start battle", StartMatch);
         _cancel = Kit.Secondary("Cancel", Reset);
         var body = new VerticalStackLayout
@@ -283,7 +283,7 @@ public sealed class BattlePage : ToyPage
         _players.Add(new Player(MyName, null));
         if (!await _nearby.StartHostingAsync(MyName))
         {
-            await Dialogs.AlertAsync("Could not host", "Turn on Bluetooth, Wi Fi and location, then try again.");
+            await Dialogs.AlertAsync("Could not create the battle", "Turn on Bluetooth, Wi Fi and location, then try again.");
             return;
         }
 
@@ -688,7 +688,7 @@ public sealed class BattlePage : ToyPage
         _cancel.IsVisible = mode is Mode.Hosting or Mode.Browsing or Mode.Joining or Mode.Waiting;
         _status.Text = mode switch
         {
-            Mode.Choose => "Host on one phone, join from the others",
+            Mode.Choose => "Create a battle on one phone, join it from the others",
             Mode.Hosting => "Waiting for players to join",
             Mode.Browsing => "Looking for battles nearby",
             Mode.Joining => "Connecting",
@@ -738,7 +738,7 @@ public sealed class BattlePage : ToyPage
                     _list.Children.Add(join);
                 }
 
-                _listHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure the host has tapped Host." : "Tap a battle to join.";
+                _listHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure your friend has tapped Create." : "Tap a battle to join.";
                 _listHint.IsVisible = true;
                 break;
 

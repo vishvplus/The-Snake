@@ -96,9 +96,8 @@ public static class Progression
 
     public static readonly TrailStop DailyRun = new("Daily Run", 10);
     public static readonly TrailStop WeeklyArena = new("Weekly Arena", 15);
-    public static readonly TrailStop NearbyBattle = new("Nearby Battle", 20);
 
-    public static readonly IReadOnlyList<TrailStop> Stops = [DailyRun, WeeklyArena, NearbyBattle];
+    public static readonly IReadOnlyList<TrailStop> Stops = [DailyRun, WeeklyArena];
 
     /// <summary>Looks and the stars that open each one. All earned by playing, never sold.</summary>
     public static readonly IReadOnlyList<(string Look, int Stars)> LookUnlocks =
