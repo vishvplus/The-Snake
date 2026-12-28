@@ -15,8 +15,7 @@ public class ArtView : SKCanvasView
     public ArtView(Action<SKCanvas, ToyBox, Look, float, float> draw, bool input = false)
     {
         _draw = draw;
-        InputTransparent = !input;
-        EnableTouchEvents = input;
+        EnableTouchEvents = input; // Without this Android passes touches on to whatever is underneath.
         Loaded += (_, _) => { ThemeManager.Changed += OnThemeChanged; InvalidateSurface(); };
         Unloaded += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
@@ -28,6 +27,18 @@ public class ArtView : SKCanvasView
 
     /// <summary>Draws in this look instead of the app's look.</summary>
     public Look? Look { get; set; }
+
+    /// <summary>
+    /// A canvas has no natural size, and asking Android for one can return a huge number. It takes the size it
+    /// was given, or fills the space it is placed in.
+    /// </summary>
+    protected override Size MeasureOverride(double widthConstraint, double heightConstraint)
+    {
+        base.MeasureOverride(widthConstraint, heightConstraint);
+        return DesiredSize = new Size(
+            Math.Max(0, WidthRequest) + Margin.HorizontalThickness,
+            Math.Max(0, HeightRequest) + Margin.VerticalThickness);
+    }
 
     private void OnThemeChanged(object? sender, EventArgs e) => InvalidateSurface();
 
