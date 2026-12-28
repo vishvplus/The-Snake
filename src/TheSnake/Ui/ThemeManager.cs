@@ -46,6 +46,18 @@ public static class ThemeManager
         {
             controller.AppearanceLightStatusBars = look.IsLight;
             controller.AppearanceLightNavigationBars = look.IsLight;
+
+            // Android 15 and later draw the page behind the bars. Older versions need their colour set, and can
+            // only show dark icons on a light navigation bar from Android 8.1.
+            if (!OperatingSystem.IsAndroidVersionAtLeast(35))
+            {
+                var table = Android.Graphics.Color.ParseColor(look.Table);
+                window.SetStatusBarColor(table);
+                if (OperatingSystem.IsAndroidVersionAtLeast(27))
+                {
+                    window.SetNavigationBarColor(table);
+                }
+            }
         }
 #endif
 

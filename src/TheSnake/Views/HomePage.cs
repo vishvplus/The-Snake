@@ -64,11 +64,11 @@ public sealed class HomePage : ToyPage
         Layer.Add(_body);
         Layer.Add(new AdStrip(), 0, 1);
         Arrange(landscape: false);
-        SizeChanged += (_, _) =>
+        Layer.SizeChanged += (_, _) =>
         {
-            if (Width > 0)
+            if (Layer.Width > 0)
             {
-                Arrange(Width > Height);
+                Arrange(Layer.Width > Layer.Height);
             }
         };
         _shop.EntitlementChanged += (_, _) => MainThread.BeginInvokeOnMainThread(Refresh);
@@ -81,7 +81,7 @@ public sealed class HomePage : ToyPage
     /// <summary>Upright: map over buttons. Sideways: map on the left, everything else on the right.</summary>
     private void Arrange(bool landscape)
     {
-        double side = landscape ? 0 : Math.Max(0, (Width - 560) / 2);
+        double side = landscape ? 0 : Math.Max(0, (Layer.Width - 560) / 2);
         _body.Margin = new Thickness(side, 0);
         _body.Children.Clear();
         _body.RowDefinitions = landscape

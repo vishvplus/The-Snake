@@ -28,18 +28,6 @@ public class ArtView : SKCanvasView
     /// <summary>Draws in this look instead of the app's look.</summary>
     public Look? Look { get; set; }
 
-    /// <summary>
-    /// A canvas has no natural size, and asking Android for one can return a huge number. It takes the size it
-    /// was given, or fills the space it is placed in.
-    /// </summary>
-    protected override Size MeasureOverride(double widthConstraint, double heightConstraint)
-    {
-        base.MeasureOverride(widthConstraint, heightConstraint);
-        return DesiredSize = new Size(
-            Math.Max(0, WidthRequest) + Margin.HorizontalThickness,
-            Math.Max(0, HeightRequest) + Margin.VerticalThickness);
-    }
-
     private void OnThemeChanged(object? sender, EventArgs e) => InvalidateSurface();
 
     protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
