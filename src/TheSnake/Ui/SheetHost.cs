@@ -19,6 +19,7 @@ public sealed class SheetHost : Grid
     public SheetHost()
     {
         IsVisible = false;
+        SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
         _backdrop = new BoxView { Color = Colors.Black, Opacity = 0 };
         var dismiss = new TapGestureRecognizer();
         dismiss.Tapped += (_, _) => Close(null);
