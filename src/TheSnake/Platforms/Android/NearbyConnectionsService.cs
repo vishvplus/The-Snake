@@ -32,7 +32,9 @@ public sealed class NearbyPermissions : Permissions.BasePlatformPermission
             {
                 list.Add((global::Android.Manifest.Permission.AccessFineLocation, true));
             }
-            else if (sdk <= 28)
+
+            // Android 12 ignores a request for precise location that does not ask for approximate location too.
+            if (sdk is <= 28 or 31)
             {
                 list.Add((global::Android.Manifest.Permission.AccessCoarseLocation, true));
             }

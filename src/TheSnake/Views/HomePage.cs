@@ -188,6 +188,8 @@ public sealed class HomePage : ToyPage
     /// </summary>
     private void ShowModes()
     {
+        bool wide = Layer.Width > Layer.Height;
+        ToyButton Mode(string name, Action onClick) => new(name, main: false, onClick, height: 48, fontSize: wide ? 14 : 17);
         List<ToyButton> buttons =
         [
             Mode("Endless", () => Start(Arenas.Endless(NewSeed()), "endless")),
@@ -195,7 +197,7 @@ public sealed class HomePage : ToyPage
             Mode("Nearby Battle", () => Open(() => new BattlePage())),
             .. Progression.Stops.Where(s => Progression.IsOpen(Progress, s)).Select(s => Mode(s.Name, () => StartStop(s))),
         ];
-        int columns = Layer.Width > Layer.Height ? 3 : 2;
+        int columns = wide ? 3 : 2;
         _modes.Children.Clear();
         _modes.ColumnDefinitions = [.. Enumerable.Range(0, columns).Select(_ => new ColumnDefinition(GridLength.Star))];
         _modes.RowDefinitions = [.. Enumerable.Range(0, (buttons.Count + columns - 1) / columns).Select(_ => new RowDefinition(GridLength.Auto))];
@@ -207,8 +209,6 @@ public sealed class HomePage : ToyPage
         // The last button fills its row, so there is never a gap.
         Grid.SetColumnSpan(buttons[^1], columns - (buttons.Count - 1) % columns);
     }
-
-    private static ToyButton Mode(string name, Action onClick) => new(name, main: false, onClick, height: 48, fontSize: 17);
 
     private static string GoalText(int level)
     {
