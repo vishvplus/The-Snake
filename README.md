@@ -1,56 +1,55 @@
 # The Snake
 
-The Snake you remember, carved in wood.
+The Snake is a phone game for Android. You steer a snake made of painted wooden beads around a tray with pegs along the edge. Eating fruit makes it longer, and biting your own tail ends the run.
 
-Your snake is a string of painted beads on a wooden tray. Eat fruit, grow longer, and never bite your own tail. Slip out between the pegs and you come back on the other side.
+It is not on Google Play yet. When it is, you will need Android 7.0 or later.
 
-## Ways to play
+## Levels
 
-* **Levels.** Eat the fruit the level asks for and earn up to three stars. Your snake is also the map on the home screen, and it grows one bead for every level you clear. Some levels add blocks, and every fifth has solid walls.
-* **Endless.** Play as long as you last. The board is the same size on every phone, so scores are fair.
-* **Retro 97.** The 1997 phone rules on a green screen, with walls, mazes and nine speeds.
-* **Daily Run.** One board every day, the same for everyone. Your first run of the day is the one that counts. Opens at level 10.
-* **Weekly Arena.** A new board with blocks every week. Opens at level 15.
-* **Nearby Battle.** Two to four phones in the same room, last snake wins. It works without internet. Opens at level 20.
-* **Challenge a friend.** Share a short code and your friend plays the exact same board.
+Level 1 asks for 5 fruit. Later levels ask for up to 25, and some put wooden blocks in the way. On most levels you can leave through one side of the board and come back on the other, but every fifth level has solid walls.
 
-If you played an earlier version, every mode and look is open for you from the start.
+Clearing a level earns one to three stars, depending on your score. You score more by eating the next fruit quickly. The home screen shows the levels as a trail, and your snake grows along it by one bead for each level you clear.
 
-## Easy to steer
+## Other modes
 
-* A big round pad you can press or slide your thumb around, for your left or right hand.
-* Or swipe anywhere on the screen, even below the board.
-* Keyboards and game controllers work too.
+| Mode | What you do | Opens at |
+| --- | --- | --- |
+| Endless | Play until you crash. | Start |
+| Retro 97 | Play by the 1997 phone rules on a green screen, with seven boards and nine speeds. | Start |
+| Daily Run | Play the same board as everyone else that day. Only your first try counts. | Level 10 |
+| Weekly Arena | Play a board with blocks that changes every week. | Level 15 |
+| Nearby Battle | Play against one to three people in the same room. The last snake left wins, or the longest one after two minutes. | Level 20 |
 
-## Make it yours
+If you played version 0.3 or earlier, all of these are already open for you.
 
-* Five looks: Toy, Night, Felt, Beach and Retro 97. Two are open at the start and stars open the rest.
-* Seven paints for your snake.
+After a run in any mode except levels and Nearby Battle, you can share a code. A friend who types it in gets the same board you had.
 
-## Keep coming back
+## Controls
 
-* Three new missions every day, each worth a star, and a daily streak.
-* Combos, near misses, golden stars and power ups such as Slow time, Pass through and Magnet.
+There is a round pad under the board. Press a side of it, or keep your thumb down and slide. It sits on the right, and you can move it to the left in Settings or while paused.
 
-## Fair to play
+You can also swipe on the board. If you never use the pad, choose Swipe in Settings to hide it, and then you can swipe anywhere on the screen. Keyboards and game controllers work as well.
 
-* One small banner ad on the home and result screens. No ads while you play, and no video ads.
-* A single small purchase removes the ad for good, on every phone signed in to your Google account.
-* Nothing to buy for power. Everything else is earned by playing.
-* Where the law requires it, you choose how ads use your data, and you can change your choice any time in Settings.
+## Looks and paint
 
-## Requirements
+The Toy and Night looks are open from the start. Felt opens at 10 stars, Beach at 25 and Retro 97 at 40. Besides levels, you can earn stars from three small missions that change every day.
 
-Android 7.0 or later. Nearby Battle uses Bluetooth and Wi Fi, and only asks for those permissions when you host or join a battle.
+The snake comes in six colours, all open from the start.
 
-## Get it
+## Ads and payment
 
-Coming soon on Google Play.
+There is one banner ad, at the bottom of the home and result screens. It never shows during a game, and there are no video ads.
 
-## Something wrong?
+You can pay once to remove it. The purchase belongs to your Google account, so it stays after updates and works on your other Android phones. Nothing else in the game costs money.
 
-If the game ever closes unexpectedly, it offers to share a short error report the next time you open it. Sharing it helps us fix the problem.
+## Nearby Battle permissions
+
+Nearby Battle connects phones over Bluetooth and Wi Fi, without internet. Android will ask you to allow nearby devices, or location on older versions, the first time you host or join.
+
+## If the game crashes
+
+The next time you open it, it offers to share a short error report. The report stays on your phone unless you share it.
 
 ## License
 
-The Snake is proprietary software. Copyright (c) 2026 VISHVPlus. All rights reserved, see [LICENSE](LICENSE). The code is public to read on GitHub, but it may not be copied, built, changed or redistributed.
+Copyright (c) 2026 VISHVPlus. All rights reserved. You can read the code on GitHub, but you may not copy, build, change or redistribute it. The full terms are in [LICENSE](LICENSE).
