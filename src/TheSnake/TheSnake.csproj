@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<!-- Spec 2.0 asks for net11.0-android (API 37). .NET 11 is not final yet, so this build uses the
-		     spec's fallback: .NET 10 LTS targeting API 36. Change to net11.0-android once .NET 11 ships. -->
+		<!-- .NET 10 LTS targeting Android API 36. -->
 		<TargetFramework>net10.0-android</TargetFramework>
 		<OutputType>Exe</OutputType>
 		<RootNamespace>TheSnake</RootNamespace>
@@ -14,8 +13,8 @@
 
 		<ApplicationTitle>The Snake</ApplicationTitle>
 		<ApplicationId>com.vishvplus.thesnakegame</ApplicationId>
-		<ApplicationDisplayVersion>0.3.2</ApplicationDisplayVersion>
-		<ApplicationVersion>6</ApplicationVersion>
+		<ApplicationDisplayVersion>0.4.0</ApplicationDisplayVersion>
+		<ApplicationVersion>7</ApplicationVersion>
 
 		<!-- Google Play services (basement 18.12, pulled in by Play Games and Nearby) needs Android 7.0 (API 24) or later. -->
 		<SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
@@ -27,8 +26,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0B1410" />
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B1410" BaseSize="160,160" />
+		<MauiIcon Include="Resources\AppIcon\appicon.png" ForegroundFile="Resources\AppIcon\appiconfg.png" Color="#E7CFA4" />
+		<MauiSplashScreen Include="Resources\Splash\splash.png" Color="#E7CFA4" BaseSize="160,160" />
 		<MauiImage Include="Resources\Images\*" />
 		<MauiFont Include="Resources\Fonts\*" />
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
@@ -36,6 +35,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<!-- Draws the wooden snake and board. -->
+		<PackageReference Include="SkiaSharp.Views.Maui.Controls" Version="3.119.4" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 		<PackageReference Include="Xamarin.GooglePlayServices.Ads.Lite" Version="124.0.0.9" />
 		<PackageReference Include="Xamarin.Android.Google.BillingClient" Version="9.1.0.2" />

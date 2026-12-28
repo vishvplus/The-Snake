@@ -60,6 +60,7 @@ public enum GameMode
     WeeklyArena,
     Challenge,
     Retro97,
+    Level,
 }
 
 public enum PowerUpKind

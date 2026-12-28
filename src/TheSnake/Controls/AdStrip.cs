@@ -1,44 +1,29 @@
 using TheSnake.Services;
+using TheSnake.Ui;
 
 namespace TheSnake.Controls;
 
 /// <summary>
-/// The bottom ad strip (spec 9.1). Its height is reserved before an ad loads so the layout never jumps.
-/// When no ad fills, a quiet house message shows. It is a Remove ads button in menus and does nothing in play.
-/// The whole strip disappears once the player owns Remove ads.
+/// The one banner, at the bottom of the home and result screens and never while playing. Its height is held
+/// before an ad loads so nothing jumps. With no ad to show it offers Remove ads. It is gone once that is bought.
 /// </summary>
 public sealed class AdStrip : ContentView
 {
     private readonly IAdService _ads = ServiceHelper.Get<IAdService>();
     private readonly IStoreService _store = ServiceHelper.Get<IStoreService>();
-    private readonly Label _house;
-    private readonly Grid _root;
+    private readonly Label _house = Kit.Strong("Remove ads");
+    private readonly Grid _root = [];
     private AdBannerView? _banner;
 
     public AdStrip()
     {
-        _house = new Label
-        {
-            Text = "THE SNAKE",
-            FontSize = 14,
-            CharacterSpacing = 4,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-        };
-        _house.SetDynamicResource(Label.TextColorProperty, "Muted");
-        _root = new Grid();
-        _root.SetDynamicResource(BackgroundColorProperty, "Surface");
+        _house.HorizontalTextAlignment = _house.VerticalTextAlignment = TextAlignment.Center;
+        _root.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
         _root.Add(_house);
         Content = _root;
 
         var tap = new TapGestureRecognizer();
-        tap.Tapped += async (_, _) =>
-        {
-            if (!InGame && _banner is null && !_store.IsAdFree)
-            {
-                await RemoveAdsFlow.RunAsync();
-            }
-        };
+        tap.Tapped += async (_, _) => await RemoveAdsFlow.RunAsync();
         _house.GestureRecognizers.Add(tap);
 
         Loaded += (_, _) =>
@@ -53,9 +38,6 @@ public sealed class AdStrip : ContentView
             _store.EntitlementChanged -= OnStateChanged;
         };
     }
-
-    /// <summary>True on the game page. The house message is never tappable during play.</summary>
-    public bool InGame { get; set; }
 
     private void OnStateChanged(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(Refresh);
 
@@ -74,10 +56,10 @@ public sealed class AdStrip : ContentView
         }
 
         IsVisible = true;
+        _house.Text = _store.RemoveAdsPrice is { } price ? $"Remove ads for {price}" : "Remove ads";
         double width = DeviceDisplay.MainDisplayInfo.Width / DeviceDisplay.MainDisplayInfo.Density;
         double height = _ads.BannerHeight(width);
         HeightRequest = height > 0 ? height : 50;
-        _house.Text = InGame ? "THE SNAKE" : "THE SNAKE  .  Remove ads";
 
         if (_ads.CanRequestAds && _banner is null)
         {

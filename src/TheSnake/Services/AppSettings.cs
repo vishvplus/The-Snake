@@ -2,9 +2,8 @@ namespace TheSnake.Services;
 
 public enum ControlScheme
 {
-    Swipe,
-    ThumbTurns,
-    DPad,
+    Swipe = 0,
+    DPad = 2,
 }
 
 /// <summary>Player settings, stored with MAUI Preferences.</summary>
@@ -24,67 +23,32 @@ public sealed class AppSettings
         set => _prefs.Set("settings.vibration", value);
     }
 
+    /// <summary>The round pad, or swiping. The old thumb taps setting now means the pad.</summary>
     public ControlScheme Controls
     {
-        get => (ControlScheme)_prefs.Get("settings.controls", (int)ControlScheme.Swipe);
+        get => _prefs.Get("settings.controls", (int)ControlScheme.DPad) == (int)ControlScheme.Swipe ? ControlScheme.Swipe : ControlScheme.DPad;
         set => _prefs.Set("settings.controls", (int)value);
     }
 
-    public string Theme
+    public bool LeftHand
     {
-        get => _prefs.Get("settings.theme", "Neon LCD");
-        set => _prefs.Set("settings.theme", value);
+        get => _prefs.Get("settings.leftHand", false);
+        set => _prefs.Set("settings.leftHand", value);
     }
 
-    public string RetroTheme
+    /// <summary>The chosen look. Names from older versions fall back to Toy.</summary>
+    public string Look
     {
-        get => _prefs.Get("settings.retroTheme", "Classic LCD");
-        set => _prefs.Set("settings.retroTheme", value);
+        get => Rendering.Look.Get(_prefs.Get("settings.look", "Toy")).Name;
+        set => _prefs.Set("settings.look", value);
     }
 
-    public string SnakeColor
+    /// <summary>The snake's paint, an index into Look.Paints.</summary>
+    public int Paint
     {
-        get => _prefs.Get("look.snakeColor", "");
-        set => _prefs.Set("look.snakeColor", value);
+        get => _prefs.Get("settings.paint", 0);
+        set => _prefs.Set("settings.paint", value);
     }
-
-    public int Skin
-    {
-        get => _prefs.Get("look.skin", 0);
-        set => _prefs.Set("look.skin", value);
-    }
-
-    public int Shape
-    {
-        get => _prefs.Get("look.shape", 0);
-        set => _prefs.Set("look.shape", value);
-    }
-
-    public int Grid
-    {
-        get => _prefs.Get("look.grid", 0);
-        set => _prefs.Set("look.grid", value);
-    }
-
-    public int Food
-    {
-        get => _prefs.Get("look.food", 0);
-        set => _prefs.Set("look.food", value);
-    }
-
-    public bool Glow
-    {
-        get => _prefs.Get("look.glow", true);
-        set => _prefs.Set("look.glow", value);
-    }
-
-    public Rendering.Look Look => new(
-        string.IsNullOrEmpty(SnakeColor) ? null : Color.FromArgb(SnakeColor),
-        (Rendering.SkinPattern)Skin,
-        (Rendering.BodyShape)Shape,
-        (Rendering.GridStyle)Grid,
-        (Rendering.FoodStyle)Food,
-        Glow);
 
     public bool ReduceMotion
     {
@@ -114,17 +78,5 @@ public sealed class AppSettings
     {
         get => _prefs.Get("settings.breakMinutes", 0);
         set => _prefs.Set("settings.breakMinutes", value);
-    }
-
-    public bool SeenFirstRunHint
-    {
-        get => _prefs.Get("help.firstRun", false);
-        set => _prefs.Set("help.firstRun", value);
-    }
-
-    public bool SeenEdgeSwipeTip
-    {
-        get => _prefs.Get("help.edgeSwipe", false);
-        set => _prefs.Set("help.edgeSwipe", value);
     }
 }

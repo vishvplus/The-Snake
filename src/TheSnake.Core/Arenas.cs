@@ -24,15 +24,18 @@ public sealed record GameSetup(
     int RetroLevel = 5,
     RetroVariant Variant = RetroVariant.WallsOff,
     bool WeeklyObstacles = false,
-    int TurnQueueSize = 2)
+    int TurnQueueSize = 2,
+    int GoalFruits = 0,
+    int StartTickMs = GameEngine.ModernStartTickMs)
 {
     public GridPoint Start => new(Width / 2, Height / 2);
 }
 
 public static class Arenas
 {
-    public const int StandardWidth = 24;
-    public const int StandardHeight = 36;
+    /// <summary>The same board on every phone, so scores are fair and one square is big enough to see and steer by.</summary>
+    public const int StandardWidth = 16;
+    public const int StandardHeight = 20;
     public const int RetroWidth = 20;
     public const int RetroHeight = 28;
     public const int StartLength = 4;
@@ -92,7 +95,39 @@ public static class Arenas
         }
 
         cells.RemoveWhere(p => IsStartZone(p, width, height));
+        RemoveDeadEnds(cells, width, height);
         return cells;
+    }
+
+    /// <summary>Opens up squares a snake could enter but never leave, since fruit may land on them.</summary>
+    private static void RemoveDeadEnds(HashSet<GridPoint> cells, int width, int height)
+    {
+        GridPoint Wrap(GridPoint p) => new((p.X + width) % width, (p.Y + height) % height);
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    var p = new GridPoint(x, y);
+                    if (cells.Contains(p))
+                    {
+                        continue;
+                    }
+
+                    var blocked = Enum.GetValues<Direction>().Select(d => Wrap(p.Step(d))).Where(cells.Contains).ToList();
+                    if (blocked.Count >= 3)
+                    {
+                        // Take away the mirrored block too, so the board stays symmetrical.
+                        cells.Remove(blocked[0]);
+                        cells.Remove(new GridPoint(width - 1 - blocked[0].X, blocked[0].Y));
+                        changed = true;
+                    }
+                }
+            }
+        }
     }
 
     public static IReadOnlySet<GridPoint> RetroMaze(RetroVariant variant, int width, int height)

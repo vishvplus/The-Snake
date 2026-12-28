@@ -13,9 +13,9 @@ public sealed class BattleSnapshot
 
     public int Winner { get; set; } = -1;
 
-    public int Width { get; set; } = Arenas.StandardWidth;
+    public int Width { get; set; } = BattleEngine.BoardWidth;
 
-    public int Height { get; set; } = Arenas.StandardHeight;
+    public int Height { get; set; } = BattleEngine.BoardHeight;
 
     public List<GridPoint> Foods { get; set; } = [];
 

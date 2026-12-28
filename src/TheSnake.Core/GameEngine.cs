@@ -24,7 +24,7 @@ public sealed class GameEngine
     public const int MaxCombo = 5;
     public const int NearMissMaxTickMs = 140;
     public const int NearMissCooldownMs = 2000;
-    public const int FoodsPerPowerUp = 12;
+    public const int FoodsPerPowerUp = 8;
     public const int PowerUpLifeMs = 10_000;
     public const int FoodsPerGolden = 15;
     public const int GoldenLifeMs = 6000;
@@ -92,7 +92,12 @@ public sealed class GameEngine
         var next = Head.Step(NextHeading);
         if (!InBounds(next))
         {
-            return null; // Wrapping or a wall: the renderer does not slide across the edge.
+            if (!Setup.Wrap)
+            {
+                return null;
+            }
+
+            next = new GridPoint((next.X + Setup.Width) % Setup.Width, (next.Y + Setup.Height) % Setup.Height);
         }
 
         if (IsObstacle(next))
@@ -155,13 +160,13 @@ public sealed class GameEngine
                 return RetroTickMs[Math.Clamp(Setup.RetroLevel, 1, 9) - 1];
             }
 
-            int baseMs = Math.Max(ModernMinTickMs, ModernStartTickMs - ModernTickStepMs * FoodsEaten);
+            int baseMs = Math.Max(ModernMinTickMs, Setup.StartTickMs - ModernTickStepMs * FoodsEaten);
             return ActivePower?.Kind == PowerUpKind.SlowTime ? (int)(baseMs * 1.6) : baseMs;
         }
     }
 
     /// <summary>
-    /// Rejects scores no real run could reach (spec 5.1), so a tampered score is never sent to a leaderboard.
+    /// Rejects scores no real run could reach, so a tampered score is never sent to a leaderboard.
     /// The extra 1000 covers the bonus for filling the whole grid.
     /// </summary>
     public static bool IsPlausibleScore(long score, int ticks) =>
@@ -294,7 +299,12 @@ public sealed class GameEngine
             events |= TickEvents.NearMiss;
         }
 
-        if (FreeCellCount() == 0)
+        if (Setup.GoalFruits > 0 && FoodsEaten >= Setup.GoalFruits)
+        {
+            IsWon = true;
+            events |= TickEvents.Won;
+        }
+        else if (FreeCellCount() == 0)
         {
             IsWon = true;
             AddPoints(Setup.Rules == RuleSet.Retro ? 100 * Setup.RetroLevel : 1000);
