@@ -7,7 +7,7 @@ using TheSnake.Services;
 namespace TheSnake.Platforms.Android;
 
 /// <summary>
-/// Google Play Games Services v2 (spec 10). The SDK is only started when real IDs are configured, so a build
+/// Google Play Games Services v2. The SDK is only started when real IDs are configured, so a build
 /// without a Play Console project behaves exactly like before. Scores that cannot be sent wait on the phone.
 /// </summary>
 public sealed class PlayGamesService : IGamesService

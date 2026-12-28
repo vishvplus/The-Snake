@@ -3,33 +3,66 @@ using TheSnake.Services;
 
 namespace TheSnake.Platforms.Android;
 
-/// <summary>Short beeps through ToneGenerator on the media stream, so the volume buttons control them.</summary>
+/// <summary>
+/// Plays the wooden knocks through SoundPool, which keeps them ready in memory so they start without delay.
+/// They use the media volume.
+/// </summary>
 public sealed class AndroidSoundService : ISoundService
 {
-    private ToneGenerator? _tones;
+    private readonly Dictionary<(Sfx, int), int> _ids = [];
+    private readonly HashSet<int> _ready = [];
+    private SoundPool? _pool;
 
-    public void Play(Sfx sound)
+    public AndroidSoundService() => _ = Task.Run(Load);
+
+    private void Load()
     {
         try
         {
-            _tones ??= new ToneGenerator(global::Android.Media.Stream.Music, 70);
-            var (tone, ms) = sound switch
+            var attributes = new AudioAttributes.Builder()!.SetUsage(AudioUsageKind.Game)!.SetContentType(AudioContentType.Sonification)!.Build();
+            var pool = new SoundPool.Builder()!.SetMaxStreams(6)!.SetAudioAttributes(attributes)!.Build()!;
+            pool.LoadComplete += (_, e) =>
             {
-                Sfx.Eat => (Tone.PropBeep, 40),
-                Sfx.Golden => (Tone.PropAck, 120),
-                Sfx.PowerUp => (Tone.CdmaConfirm, 160),
-                Sfx.Critter => (Tone.PropBeep2, 90),
-                Sfx.NearMiss => (Tone.CdmaPip, 30),
-                Sfx.Death => (Tone.CdmaAbbrAlert, 400),
-                Sfx.LevelUp => (Tone.CdmaAlertAutoredialLite, 300),
-                _ => (Tone.PropBeep, 15),
+                lock (_ids)
+                {
+                    _ready.Add(e.SampleId);
+                }
             };
-            _tones.StartTone(tone, ms);
+            string folder = Path.Combine(FileSystem.CacheDirectory, "wood1");
+            Directory.CreateDirectory(folder);
+            foreach (var sound in Enum.GetValues<Sfx>())
+            {
+                for (int step = 1; step <= (sound == Sfx.Eat ? 5 : 1); step++)
+                {
+                    string file = Path.Combine(folder, $"{sound}{step}.wav");
+                    File.WriteAllBytes(file, WoodSounds.Wav(sound, step));
+                    int id = pool.Load(file, 1);
+                    lock (_ids)
+                    {
+                        _ids[(sound, step)] = id;
+                    }
+                }
+            }
+
+            _pool = pool;
         }
-        catch (Java.Lang.RuntimeException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Java.Lang.RuntimeException)
         {
-            // ToneGenerator can fail when the audio system is busy. Sound is optional, so ignore it.
-            _tones = null;
+            // Sound is optional. The game plays on without it.
         }
+    }
+
+    public void Play(Sfx sound, int step)
+    {
+        int id;
+        lock (_ids)
+        {
+            if (!_ids.TryGetValue((sound, sound == Sfx.Eat ? Math.Clamp(step, 1, 5) : 1), out id) || !_ready.Contains(id))
+            {
+                return;
+            }
+        }
+
+        _pool?.Play(id, 1, 1, 1, 0, 1);
     }
 }

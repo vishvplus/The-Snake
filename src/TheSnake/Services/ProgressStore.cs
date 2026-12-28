@@ -20,14 +20,18 @@ public sealed class ProgressStore
 
     private static PlayerProgress Load()
     {
+        PlayerProgress progress;
         try
         {
             string json = Preferences.Default.Get(Key, "");
-            return string.IsNullOrEmpty(json) ? new PlayerProgress() : JsonSerializer.Deserialize<PlayerProgress>(json) ?? new PlayerProgress();
+            progress = string.IsNullOrEmpty(json) ? new PlayerProgress() : JsonSerializer.Deserialize<PlayerProgress>(json) ?? new PlayerProgress();
         }
         catch (JsonException)
         {
-            return new PlayerProgress();
+            progress = new PlayerProgress();
         }
+
+        Progression.Upgrade(progress);
+        return progress;
     }
 }

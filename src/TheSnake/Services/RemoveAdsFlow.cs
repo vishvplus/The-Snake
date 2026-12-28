@@ -23,7 +23,7 @@ public static class RemoveAdsFlow
 
         if (message is not null)
         {
-            await Ui.Dialogs.AlertAsync(outcome == PurchaseOutcome.Purchased ? "Thank you!" : "Remove ads", message);
+            await Ui.Dialogs.AlertAsync(outcome == PurchaseOutcome.Purchased ? "Thank you" : "Remove ads", message);
         }
     }
 }

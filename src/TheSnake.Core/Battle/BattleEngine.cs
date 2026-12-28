@@ -38,12 +38,15 @@ public sealed class BattleSnake
 }
 
 /// <summary>
-/// Real time battle rules for 2 to 4 snakes on the Standard arena (spec 5.2). Pure logic, run only by the
+/// Real time battle rules for 2 to 4 snakes on a 20 by 26 board. Pure logic, run only by the
 /// host phone. All snakes move at once each tick. Running into any body kills you, head on crashes kill both,
 /// and the last snake alive wins, or the longest one when the 2 minutes are up.
 /// </summary>
 public sealed class BattleEngine
 {
+    /// <summary>Bigger than the single player board, so four snakes have room.</summary>
+    public const int BoardWidth = 20;
+    public const int BoardHeight = 26;
     public const int TickMs = 150;
     public const int DurationMs = 120_000;
     public const int FoodCount = 3;
@@ -52,7 +55,7 @@ public sealed class BattleEngine
     private readonly IRandomSource _random;
     private readonly List<GridPoint> _foods = [];
 
-    public BattleEngine(int players, uint seed, int width = Arenas.StandardWidth, int height = Arenas.StandardHeight)
+    public BattleEngine(int players, uint seed, int width = BoardWidth, int height = BoardHeight)
     {
         if (players is < 1 or > MaxPlayers)
         {

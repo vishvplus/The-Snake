@@ -91,17 +91,6 @@ public sealed class ProgressionTests
     private static readonly DateOnly Day = new(2026, 10, 22);
 
     [TestMethod]
-    public void LevelsNeedTenPercentMoreEachTime()
-    {
-        Assert.AreEqual(100, Progression.XpForNextLevel(1));
-        Assert.AreEqual(110, Progression.XpForNextLevel(2));
-        Assert.AreEqual(1, Progression.LevelForXp(99));
-        Assert.AreEqual(2, Progression.LevelForXp(100));
-        Assert.AreEqual(3, Progression.LevelForXp(210));
-        Assert.AreEqual(Progression.MaxLevel, Progression.LevelForXp(int.MaxValue));
-    }
-
-    [TestMethod]
     public void MissionsAreTheSameForEveryoneOnADay()
     {
         var a = new PlayerProgress();
@@ -114,15 +103,55 @@ public sealed class ProgressionTests
     }
 
     [TestMethod]
-    public void RunGivesXpBestAndMissionProgress()
+    public void RunGivesBestAndAStarPerMission()
     {
         var progress = new PlayerProgress();
         var reward = Progression.ApplyRun(progress, new RunSummary(GameMode.Endless, "endless", 1500, 70, 5, 3, 6), Day);
-        Assert.IsTrue(reward.XpGained >= 150);
         Assert.IsTrue(reward.NewBest);
         Assert.AreEqual(1500, progress.Best["endless"]);
-        Assert.IsTrue(progress.Missions.All(m => m.Done), "a big run completes every mission tier");
-        Assert.IsTrue(reward.NewLevel > reward.OldLevel);
+        Assert.AreEqual(progress.Missions.Count(m => m.Done), progress.MissionStars);
+        Assert.IsTrue(progress.MissionStars >= 2, "a big run completes nearly every mission");
+        Assert.AreEqual(0, reward.Stars, "stars for levels only come from levels");
+    }
+
+    private static RunReward Clear(PlayerProgress progress, int level, int score)
+        => Progression.ApplyRun(progress, new RunSummary(GameMode.Level, $"level:{level}", score, Levels.GoalFor(level), 1, 0, 0,
+            level, Cleared: true, Levels.GoalFor(level)), Day);
+
+    [TestMethod]
+    public void ClearingALevelGrowsTheTrailOnceAndKeepsTheBestStars()
+    {
+        var progress = new PlayerProgress();
+        Assert.AreEqual(1, progress.CurrentLevel);
+        var first = Clear(progress, 1, Levels.CleanScore(5));
+        Assert.IsTrue(first.TrailGrew);
+        Assert.AreEqual(3, first.Stars);
+        Assert.AreEqual(2, progress.CurrentLevel);
+
+        var again = Clear(progress, 1, 50);
+        Assert.IsFalse(again.TrailGrew);
+        Assert.AreEqual(1, again.Stars);
+        Assert.AreEqual(3, progress.LevelStars[1]);
+
+        var failed = Progression.ApplyRun(progress, new RunSummary(GameMode.Level, "level:2", 40, 3, 1, 0, 0, 2, false, 7), Day);
+        Assert.IsFalse(failed.TrailGrew);
+        Assert.AreEqual(2, progress.CurrentLevel);
+    }
+
+    [TestMethod]
+    public void ModesOpenAsTheTrailReachesThem()
+    {
+        var progress = new PlayerProgress();
+        for (int level = 1; level <= 8; level++)
+        {
+            Clear(progress, level, 10);
+        }
+
+        Assert.IsFalse(Progression.IsOpen(progress, Progression.DailyRun));
+        var reward = Clear(progress, 9, 10);
+        CollectionAssert.Contains(reward.StopsOpened.ToList(), Progression.DailyRun);
+        Assert.IsTrue(Progression.IsOpen(progress, Progression.DailyRun));
+        Assert.IsFalse(Progression.IsOpen(progress, Progression.WeeklyArena));
     }
 
     [TestMethod]
@@ -159,14 +188,40 @@ public sealed class ProgressionTests
     }
 
     [TestMethod]
-    public void ThemesUnlockByLevel()
+    public void LooksOpenWithStars()
     {
-        static List<string> Unlocked(int level) =>
-            Progression.ThemeUnlocks.Where(t => t.Level <= level).Select(t => t.Theme).ToList();
+        var progress = new PlayerProgress { MissionStars = 9 };
+        Assert.IsTrue(Progression.IsLookOpen(progress, "Night"));
+        Assert.IsFalse(Progression.IsLookOpen(progress, "Felt"));
+        var reward = Clear(progress, 1, 10);
+        CollectionAssert.Contains(reward.LooksOpened.ToList(), "Felt");
+        Assert.IsFalse(Progression.IsLookOpen(progress, "Beach"));
+    }
 
-        Assert.AreEqual(8, Unlocked(1).Count, "eight themes are free from the start");
-        CollectionAssert.Contains(Unlocked(1), "Paper");
-        CollectionAssert.DoesNotContain(Unlocked(4), "Game Boy");
-        CollectionAssert.Contains(Unlocked(5), "Game Boy");
+    [TestMethod]
+    public void PeopleWhoPlayedBeforeTheTrailKeepEverythingOpen()
+    {
+        var old = System.Text.Json.JsonSerializer.Deserialize<PlayerProgress>("""{"Xp":480,"Best":{"endless":250},"TotalRuns":4,"StreakDays":2,"Missions":[{"Kind":0,"Target":25,"Progress":3,"RewardXp":50}]}""")!;
+        Progression.Upgrade(old);
+        Assert.IsTrue(old.EarlyPlayer);
+        Assert.AreEqual(250, old.Best["endless"]);
+        Assert.IsTrue(Progression.Stops.All(s => Progression.IsOpen(old, s)));
+        Assert.IsTrue(Progression.LookUnlocks.All(l => Progression.IsLookOpen(old, l.Look)));
+
+        var fresh = new PlayerProgress();
+        Progression.Upgrade(fresh);
+        fresh.TotalRuns = 9;
+        Progression.Upgrade(fresh);
+        Assert.IsFalse(fresh.EarlyPlayer, "new players earn the trail");
+    }
+
+    [TestMethod]
+    public void ProgressSurvivesSaveAndLoad()
+    {
+        var progress = new PlayerProgress();
+        Clear(progress, 1, 150);
+        var copy = System.Text.Json.JsonSerializer.Deserialize<PlayerProgress>(System.Text.Json.JsonSerializer.Serialize(progress))!;
+        Assert.AreEqual(progress.CurrentLevel, copy.CurrentLevel);
+        Assert.AreEqual(progress.TotalStars, copy.TotalStars);
     }
 }
