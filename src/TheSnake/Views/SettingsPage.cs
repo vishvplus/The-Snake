@@ -74,9 +74,9 @@ public sealed class SettingsPage : ToyPage
         Section("About", Kit.Body($"The Snake {AppInfo.Current.VersionString}\nCopyright (c) 2026 VISHVPlus. All rights reserved.\nLettering is Fredoka, used under the SIL Open Font License."));
 
         Layer.Children.Add(new ScrollView { Content = body });
-        SizeChanged += (_, _) =>
+        Layer.SizeChanged += (_, _) =>
         {
-            double side = Math.Max(20, (Width - 560) / 2);
+            double side = Math.Max(20, (Layer.Width - 560) / 2);
             body.Padding = new Thickness(side, 12, side, 32);
         };
         RefreshShop();
