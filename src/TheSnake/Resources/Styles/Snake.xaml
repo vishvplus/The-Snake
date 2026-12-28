@@ -31,4 +31,11 @@
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="MinimumHeightRequest" Value="48" />
     </Style>
+
+    <!-- Only the outer layer of a page and the sheets keep clear of the system bars. MAUI layouts each do it
+         on their own by default, which can add the same space twice. -->
+    <Style TargetType="Layout" ApplyToDerivedTypes="True">
+        <Setter Property="SafeAreaEdges" Value="None" />
+    </Style>
+
 </ResourceDictionary>
