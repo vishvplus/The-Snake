@@ -83,7 +83,7 @@ public sealed class GamePage : ToyPage
 
         // Listen to the view itself, not the page: the page has a size before its children do.
         _view.SizeChanged += (_, _) => Arrange();
-        _result.SizeChanged += (_, _) => ArrangeResult();
+        _result.SizeChanged += (_, _) => Dispatcher.Dispatch(ArrangeResult);
         NewGame();
     }
 
@@ -384,7 +384,7 @@ public sealed class GamePage : ToyPage
         card.SetDynamicResource(BackgroundColorProperty, "SurfaceRaised");
         var scroll = new ScrollView { Content = card };
         var panel = new Grid { IsVisible = false, BackgroundColor = Colors.Black.WithAlpha(0.45f), Children = { scroll } };
-        panel.SizeChanged += (_, _) => card.Margin = new Thickness(Math.Max(20, (panel.Width - 400) / 2), 20);
+        Kit.Centre(panel, 400, 20, side => card.Margin = new Thickness(side, 20));
         return panel;
     }
 

@@ -11,8 +11,8 @@ public sealed class TrailArt
 {
     private readonly List<(SKPoint At, float Radius, int Level, TrailStop? Stop)> _spots = [];
     private readonly float[] _along = new float[201];
-    /// <summary>Room for the head when it sits on level 1.</summary>
-    private const float Foot = 58;
+    /// <summary>Room for the head and its shadow when it sits on level 1.</summary>
+    private const float Foot = 100;
 
     private float _width;
     private float _height;

@@ -179,6 +179,22 @@ public static class Kit
         return panel;
     }
 
+    /// <summary>
+    /// Keeps content from growing wider than <paramref name="widest"/> on big screens. The side space changes after
+    /// the layout pass, not during it, because a change in the middle leaves the content cut off at the bottom.
+    /// </summary>
+    public static void Centre(VisualElement area, double widest, double least, Action<double> setSides)
+    {
+        setSides(least);
+        area.SizeChanged += (_, _) => area.Dispatcher.Dispatch(() =>
+        {
+            if (area.Width > 0)
+            {
+                setSides(Math.Max(least, (area.Width - widest) / 2));
+            }
+        });
+    }
+
     /// <summary>Two equal columns.</summary>
     public static Grid Pair(View left, View right)
     {
