@@ -92,6 +92,98 @@ public sealed class BattleTests
         }
     }
 
+    private static void Circle(BattleEngine battle, int untilMs)
+    {
+        // Two snakes of four going round in the middle never meet, and never touch the closing walls.
+        for (int i = 0; i < 2; i++)
+        {
+            int x = 8 + i * 3, y = 12;
+            battle.Snakes[i].Body.Clear();
+            battle.Snakes[i].Body.AddRange([new GridPoint(x, y), new GridPoint(x, y + 1), new GridPoint(x + 1, y + 1), new GridPoint(x + 1, y)]);
+            battle.Snakes[i].Heading = Direction.Up;
+        }
+
+        while (battle.ElapsedMs < untilMs && battle.Status == BattleStatus.Running)
+        {
+            foreach (var s in battle.Snakes)
+            {
+                battle.QueueTurn(s.Index, s.Heading.TurnRight());
+                s.Body.RemoveRange(Math.Min(4, s.Body.Count), Math.Max(0, s.Body.Count - 4));
+            }
+
+            battle.Tick();
+        }
+    }
+
+    [TestMethod]
+    public void WallsCloseInStepsWithAWarning()
+    {
+        Assert.AreEqual(0, BattleEngine.RingsAt(0));
+        Assert.AreEqual(0, BattleEngine.RingsAt(BattleEngine.FirstCloseMs - 1));
+        Assert.AreEqual(1, BattleEngine.RingsAt(BattleEngine.FirstCloseMs));
+        Assert.AreEqual(2, BattleEngine.RingsAt(BattleEngine.FirstCloseMs + BattleEngine.CloseEveryMs));
+        Assert.AreEqual(BattleEngine.MaxRings, BattleEngine.RingsAt(BattleEngine.DurationMs));
+        Assert.IsNull(BattleEngine.MsToNextRing(BattleEngine.DurationMs));
+
+        BattleSnapshot At(int elapsed) => new() { RemainingMs = BattleEngine.DurationMs - elapsed };
+        Assert.IsNull(At(BattleEngine.FirstCloseMs - 6000).ClosingInMs);
+        Assert.AreEqual(3000, At(BattleEngine.FirstCloseMs - 3000).ClosingInMs);
+    }
+
+    [TestMethod]
+    public void SnakesInTheMiddleOutliveTheWallsAndFruitStaysInside()
+    {
+        var battle = new BattleEngine(2, 7);
+        Circle(battle, BattleEngine.DurationMs - BattleEngine.TickMs);
+        Assert.IsTrue(battle.Snakes.All(s => s.Alive));
+        Assert.AreEqual(BattleEngine.FoodCount, battle.Foods.Count);
+        Assert.IsFalse(battle.Foods.Any(f => BattleEngine.InRings(f, BattleEngine.MaxRings, battle.Width, battle.Height)));
+        battle.Tick();
+        Assert.AreEqual(BattleStatus.Over, battle.Status);
+    }
+
+    [TestMethod]
+    public void AClosingWallTakesASnakeWhoseHeadIsUnderIt()
+    {
+        var battle = new BattleEngine(2, 7);
+        Circle(battle, BattleEngine.FirstCloseMs - BattleEngine.TickMs);
+        var late = battle.Snakes[1];
+        late.Body.Clear();
+        late.Body.AddRange([new GridPoint(19, 12), new GridPoint(18, 12), new GridPoint(17, 12)]);
+        late.Heading = Direction.Right;
+        battle.Tick();
+        Assert.IsFalse(late.Alive);
+        Assert.AreEqual(0, battle.Winner);
+    }
+
+    [TestMethod]
+    public void AClosingWallCutsOffATailThatSticksOut()
+    {
+        var battle = new BattleEngine(2, 7);
+        Circle(battle, BattleEngine.FirstCloseMs - BattleEngine.TickMs);
+        var s = battle.Snakes[1];
+        s.Body.Clear();
+        s.Body.AddRange([new GridPoint(16, 5), new GridPoint(17, 5), new GridPoint(18, 5), new GridPoint(19, 5), new GridPoint(19, 6)]);
+        s.Heading = Direction.Left;
+        battle.Tick();
+        Assert.IsTrue(s.Alive);
+        Assert.IsTrue(s.Length is 3 or 4, "two squares went under the wall");
+        Assert.IsFalse(s.Body.Any(p => BattleEngine.InRings(p, 1, battle.Width, battle.Height)));
+    }
+
+    [TestMethod]
+    public void AClosedWallIsDeadlyInsteadOfAWayThrough()
+    {
+        var battle = new BattleEngine(2, 7);
+        Circle(battle, BattleEngine.FirstCloseMs + 1000);
+        var s = battle.Snakes[1];
+        s.Body.Clear();
+        s.Body.AddRange([new GridPoint(18, 12), new GridPoint(17, 12), new GridPoint(16, 12)]);
+        s.Heading = Direction.Right;
+        battle.Tick();
+        Assert.IsFalse(s.Alive);
+    }
+
     [TestMethod]
     public void DroppedPlayerFreezesAndOthersWin()
     {

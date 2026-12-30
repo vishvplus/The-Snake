@@ -7,8 +7,12 @@ namespace TheSnake.Services;
 public sealed class ProgressStore
 {
     private const string Key = "progress";
+    private const string GhostKey = "ghosts";
 
     public PlayerProgress Progress { get; private set; } = Load();
+
+    /// <summary>Best runs on boards that stay the same, to race against.</summary>
+    public GhostBook Ghosts { get; } = LoadGhosts();
 
     public event EventHandler? Changed;
 
@@ -16,6 +20,21 @@ public sealed class ProgressStore
     {
         Preferences.Default.Set(Key, JsonSerializer.Serialize(Progress));
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SaveGhosts() => Preferences.Default.Set(GhostKey, JsonSerializer.Serialize(Ghosts));
+
+    private static GhostBook LoadGhosts()
+    {
+        try
+        {
+            string json = Preferences.Default.Get(GhostKey, "");
+            return string.IsNullOrEmpty(json) ? new GhostBook() : JsonSerializer.Deserialize<GhostBook>(json) ?? new GhostBook();
+        }
+        catch (JsonException)
+        {
+            return new GhostBook();
+        }
     }
 
     private static PlayerProgress Load()

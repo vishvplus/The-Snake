@@ -37,6 +37,11 @@ public sealed class BattleScene : IDisposable
 
     public Direction? Held { get; set; }
 
+    public bool ReduceMotion { get; set; }
+
+    /// <summary>How many closed rings the still picture shows. When this is out of date, it has to be painted again.</summary>
+    public int StillRings { get; private set; }
+
     public static string PatternName(int player) => (player % 4) switch
     {
         0 => "plain beads",
@@ -79,6 +84,11 @@ public sealed class BattleScene : IDisposable
     {
         GameScene.DrawTable(c, _toys, Look, Layout.Width, Layout.Height);
         BoardArt.Draw(c, _toys, Look, Layout, Snapshot?.Width ?? BattleEngine.BoardWidth, Snapshot?.Height ?? BattleEngine.BoardHeight, wrap: true, new HashSet<GridPoint>());
+        StillRings = Snapshot?.Rings ?? 0;
+        if (StillRings > 0)
+        {
+            BoardArt.DrawClosed(c, _toys, Look, Layout, Snapshot!.Width, Snapshot.Height, StillRings);
+        }
     }
 
     public void DrawPad(SKCanvas c) => GameScene.DrawPad(c, _toys, Look, Layout, Held, "");
@@ -94,6 +104,21 @@ public sealed class BattleScene : IDisposable
         c.Save();
         BoardArt.Enter(c, Layout, s.Width);
         c.ClipRect(new SKRect(-5, -5, s.Width * cell + 5, s.Height * cell + 5));
+        if (s.ClosingInMs is { } closing)
+        {
+            // The next ring is marked before it closes. It pulses once a second, or stays still with less motion.
+            float pulse = ReduceMotion ? 0.5f : 0.5f + 0.5f * MathF.Cos((closing - Slide * BattleEngine.TickMs) / 1000f * MathF.PI * 2);
+            var warn = (Look.Lcd ? SKColor.Parse(Look.Text) : SKColor.Parse("#D8362A")).WithAlpha((byte)(70 + 80 * pulse));
+            int r = s.Rings;
+            var outer = new SKRect(r * cell, r * cell, (s.Width - r) * cell, (s.Height - r) * cell);
+            var inside = outer;
+            inside.Inflate(-cell, -cell);
+            c.Save();
+            c.ClipRect(inside, SKClipOperation.Difference);
+            c.DrawRect(outer, _toys.Fill(warn));
+            c.Restore();
+        }
+
         for (int i = 0; i < s.Foods.Count; i++)
         {
             var f = s.Foods[i];

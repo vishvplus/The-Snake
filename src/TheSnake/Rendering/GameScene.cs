@@ -10,7 +10,8 @@ namespace TheSnake.Rendering;
 /// </summary>
 public sealed class GameScene : IDisposable
 {
-    public const float EndDelayMs = 1100;
+    /// <summary>Long enough to see what happened, short enough to be back in the game within a second.</summary>
+    public const float EndDelayMs = 600;
     public const float WinDelayMs = 700;
 
     private const float BeadGap = 0.74f;
@@ -18,6 +19,8 @@ public sealed class GameScene : IDisposable
 
     private readonly BodyPath _path = new();
     private readonly List<Bead> _beads = [];
+    private readonly BodyPath _ghostPath = new();
+    private readonly List<Bead> _ghostBeads = [];
     private readonly List<float> _swallows = [];
     private readonly List<Pop> _pops = [];
     private readonly HashSet<(int U, int V)> _tiles = [];
@@ -41,6 +44,9 @@ public sealed class GameScene : IDisposable
 
     /// <summary>The score to beat in modes without a fruit goal.</summary>
     public int Best { get; set; }
+
+    /// <summary>Your best run on this board, playing along, or null.</summary>
+    public Ghost? Ghost { get; set; }
 
     /// <summary>How far the head is into its next square, from 0 to 1.</summary>
     public float Slide { get; set; }
@@ -71,7 +77,8 @@ public sealed class GameScene : IDisposable
         }
 
         var setup = _engine?.Setup;
-        Layout = GameLayout.For(width, height, setup?.Width ?? Arenas.StandardWidth, setup?.Height ?? Arenas.StandardHeight, pad, leftHand);
+        Layout = GameLayout.For(width, height, setup?.Width ?? Arenas.StandardWidth, setup?.Height ?? Arenas.StandardHeight, pad, leftHand,
+            GameLayout.HudHeight + (setup?.Bank == true && width > height ? GameLayout.BankHeight : 0));
     }
 
     /// <summary>Reacts to what happened on a tick.</summary>
@@ -110,6 +117,9 @@ public sealed class GameScene : IDisposable
             Scatter();
         }
     }
+
+    /// <summary>Shows what was just banked.</summary>
+    public void NoticeBank(int points) => Say($"Banked {points:N0}");
 
     public static string PowerName(PowerUpKind kind) => kind switch
     {
@@ -234,6 +244,7 @@ public sealed class GameScene : IDisposable
         else
         {
             DrawItems(c, e, l.Cell);
+            DrawGhost(c, e, l.Cell);
             DrawSnake(c, e, l.Cell);
         }
 
@@ -250,6 +261,13 @@ public sealed class GameScene : IDisposable
         string score = e.Score.ToString("N0");
         _toys.Text(c, score, x, 28, 34, ink, SKTextAlign.Left);
         float next = x + ToyBox.Measure(score, 34) + 16;
+
+        if (e.Setup.Bank)
+        {
+            string pot = $"Pot {e.Pot:N0}";
+            _toys.Text(c, pot, next, 29, 24, Look.Lcd ? ink : SKColor.Parse(Look.IsLight ? "#A3301F" : "#FFC9A8"), SKTextAlign.Left);
+            next += ToyBox.Measure(pot, 24) + 14;
+        }
 
         if (e.Combo > 1)
         {
@@ -270,9 +288,10 @@ public sealed class GameScene : IDisposable
         {
             _toys.Text(c, $"Critter {critter.TicksLeft}", right, 29, 16, ink, SKTextAlign.Right);
         }
-        else if (Best > 0 && e.Setup.GoalFruits == 0)
+        else if ((Best > 0 || Ghost is not null) && e.Setup.GoalFruits == 0)
         {
-            string best = $"Best {Best:N0}";
+            int ahead = Ghost is { } g ? e.Score - g.Run.Score : 0;
+            string best = Ghost is null ? $"Best {Best:N0}" : ahead > 0 ? $"{ahead:N0} ahead" : ahead < 0 ? $"{-ahead:N0} behind" : "Level";
             if (right - ToyBox.Measure(best, 16) > next)
             {
                 _toys.Text(c, best, right, 29, 16, quiet, SKTextAlign.Right);
@@ -428,6 +447,23 @@ public sealed class GameScene : IDisposable
         DrawBody(c, _toys, _beads, _scattered ? null : _path, head, angle, SKColor.Parse(Look.Paint), pose, cell, cols, rows, e.Setup.Wrap, alpha, _tiles);
     }
 
+    /// <summary>See through and without a shadow of its own, so it never looks like something to avoid.</summary>
+    private void DrawGhost(SKCanvas c, GameEngine e, float cell)
+    {
+        if (Ghost?.Run is not { IsOver: false } g)
+        {
+            return;
+        }
+
+        int cols = g.Setup.Width, rows = g.Setup.Height;
+        float slide = g.PredictNextCell(out _) is not null ? Ghost.Slide : 0;
+        _ghostPath.Build(g.Snake, g.NextHeading, slide, cols, rows);
+        var pale = SKColor.Parse(Look.IsLight ? "#8C8172" : "#D8D2C4");
+        Lay(_ghostPath, Math.Min(g.Snake.Count - 1, _ghostPath.Length), [], _ghostBeads, pale, pale);
+        var (dx, dy) = g.NextHeading.Delta();
+        DrawBody(c, _toys, _ghostBeads, _ghostPath, _ghostPath.Head, MathF.Atan2(dy, dx), pale, new HeadPose(Mood.Calm, dx, dy), cell, cols, rows, e.Setup.Wrap, 0.3f, _tiles);
+    }
+
     /// <summary>The head turns smoothly into a corner instead of snapping.</summary>
     private float Angle(BodyPath path, int dx, int dy)
     {
@@ -581,6 +617,14 @@ public sealed class GameScene : IDisposable
         if (e.IsDead && !ReduceMotion && (int)(_clock / 140) % 2 == 0)
         {
             return; // The snake blinks when it is hit, like it did then.
+        }
+
+        if (Ghost?.Run is { IsOver: false } ghost)
+        {
+            foreach (var b in ghost.Snake)
+            {
+                Dot(b.X * cell + 0.75f, b.Y * cell + 0.75f, cell - 1.5f, cell - 1.5f, ink.WithAlpha(60));
+            }
         }
 
         var phase = e.ActivePower?.Kind == PowerUpKind.Phase;

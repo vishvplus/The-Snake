@@ -16,6 +16,38 @@ public static class BoardArt
         }
     }
 
+    /// <summary>The solid wall that closes in during a battle, covering a number of rings from the edge.</summary>
+    public static void DrawClosed(SKCanvas c, ToyBox toys, Look look, GameLayout l, int cols, int rows, int rings)
+    {
+        float cell = l.Cell, rim = GameLayout.Margin;
+        var peg = SKColor.Parse(look.Peg);
+        var open = new SKRect(rings * cell, rings * cell, (cols - rings) * cell, (rows - rings) * cell);
+        var tray = new SKRect(-rim, -rim, cols * cell + rim, rows * cell + rim);
+        c.Save();
+        Enter(c, l, cols);
+        c.Save();
+        c.ClipRoundRect(new SKRoundRect(tray, 10), antialias: true);
+        c.ClipRect(open, SKClipOperation.Difference);
+        if (look.Lcd)
+        {
+            c.DrawRect(tray, toys.Fill(peg));
+        }
+        else
+        {
+            toys.Wood(c, tray, peg, ToyBox.Dark(peg, 0.6f), 13, 0.4f, 7);
+        }
+
+        c.Restore();
+        if (!look.Lcd)
+        {
+            c.DrawRect(open, toys.Line(ToyBox.Dark(peg, 0.45f), 3));
+            using var inner = new SKPaint { Shader = SKShader.CreateLinearGradient(new(0, open.Top), new(0, open.Top + 10), [new SKColor(40, 20, 5, 0x66), new SKColor(40, 20, 5, 0)], SKShaderTileMode.Clamp) };
+            c.DrawRect(open.Left, open.Top, open.Width, 10, inner);
+        }
+
+        c.Restore();
+    }
+
     public static void Draw(SKCanvas c, ToyBox toys, Look look, GameLayout l, int cols, int rows, bool wrap, IReadOnlySet<GridPoint> blocks)
     {
         float cell = l.Cell, w = cols * cell, h = rows * cell, rim = GameLayout.Margin;

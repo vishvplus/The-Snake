@@ -40,7 +40,8 @@ public sealed class BattleSnake
 /// <summary>
 /// Real time battle rules for 2 to 4 snakes on a 20 by 26 board. Pure logic, run only by the
 /// host phone. All snakes move at once each tick. Running into any body kills you, head on crashes kill both,
-/// and the last snake alive wins, or the longest one when the 2 minutes are up.
+/// and the last snake alive wins, or the longest one when the 2 minutes are up. From 45 seconds on, walls close in
+/// one ring at a time, so nobody can hide until the end.
 /// </summary>
 public sealed class BattleEngine
 {
@@ -51,6 +52,13 @@ public sealed class BattleEngine
     public const int DurationMs = 120_000;
     public const int FoodCount = 3;
     public const int MaxPlayers = 4;
+
+    public const int FirstCloseMs = 45_000;
+    public const int CloseEveryMs = 12_000;
+    public const int CloseWarningMs = 5000;
+
+    /// <summary>Leaves 8 by 14 squares for the last 15 seconds.</summary>
+    public const int MaxRings = 6;
 
     private readonly IRandomSource _random;
     private readonly List<GridPoint> _foods = [];
@@ -98,6 +106,22 @@ public sealed class BattleEngine
 
     public int RemainingMs => Math.Max(0, DurationMs - ElapsedMs);
 
+    /// <summary>How many rings of squares are walled off at a moment of the match. The same on every phone.</summary>
+    public static int RingsAt(int elapsedMs) =>
+        elapsedMs < FirstCloseMs ? 0 : Math.Min(MaxRings, 1 + (elapsedMs - FirstCloseMs) / CloseEveryMs);
+
+    /// <summary>Time until the next ring closes, or null once the board is as small as it gets.</summary>
+    public static int? MsToNextRing(int elapsedMs)
+    {
+        int rings = RingsAt(elapsedMs);
+        return rings >= MaxRings ? null : FirstCloseMs + rings * CloseEveryMs - elapsedMs;
+    }
+
+    public static bool InRings(GridPoint p, int rings, int width, int height) =>
+        p.X < rings || p.Y < rings || p.X >= width - rings || p.Y >= height - rings;
+
+    private bool IsClosed(GridPoint p) => InRings(p, RingsAt(ElapsedMs), Width, Height);
+
     public bool QueueTurn(int player, Direction direction)
     {
         if (player < 0 || player >= Snakes.Count)
@@ -140,7 +164,13 @@ public sealed class BattleEngine
         }
 
         Ticks++;
+        int ringsBefore = RingsAt(ElapsedMs);
         ElapsedMs += TickMs;
+        if (RingsAt(ElapsedMs) > ringsBefore)
+        {
+            CloseRing();
+        }
+
         var movers = Snakes.Where(s => s.Alive).ToList();
 
         // 1. Where does each live snake go?
@@ -173,7 +203,11 @@ public sealed class BattleEngine
         var dying = new HashSet<BattleSnake>();
         foreach (var s in movers)
         {
-            if (occupied.TryGetValue(next[s], out var owner))
+            if (IsClosed(next[s]))
+            {
+                dying.Add(s);
+            }
+            else if (occupied.TryGetValue(next[s], out var owner))
             {
                 dying.Add(s);
                 if (owner != s)
@@ -217,6 +251,26 @@ public sealed class BattleEngine
         }
 
         CheckEnd();
+    }
+
+    /// <summary>The wall takes everything under it: fruit, tails that stick out, and any snake whose head is there.</summary>
+    private void CloseRing()
+    {
+        _foods.RemoveAll(IsClosed);
+        foreach (var s in Snakes)
+        {
+            int cut = s.Body.FindIndex(IsClosed);
+            if (cut < 0)
+            {
+                continue;
+            }
+
+            s.Body.RemoveRange(cut, s.Body.Count - cut);
+            if (cut == 0)
+            {
+                s.Alive = false;
+            }
+        }
     }
 
     private void CheckEnd()
@@ -276,7 +330,7 @@ public sealed class BattleEngine
             for (int x = 0; x < Width; x++)
             {
                 var p = new GridPoint(x, y);
-                if (!taken.Contains(p))
+                if (!taken.Contains(p) && !IsClosed(p))
                 {
                     free.Add(p);
                 }

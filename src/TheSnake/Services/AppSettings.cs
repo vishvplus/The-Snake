@@ -56,6 +56,13 @@ public sealed class AppSettings
         set => _prefs.Set("settings.reduceMotion", value);
     }
 
+    /// <summary>Shows your best run on the same board as a faint snake.</summary>
+    public bool Ghost
+    {
+        get => _prefs.Get("settings.ghost", true);
+        set => _prefs.Set("settings.ghost", value);
+    }
+
     public bool Purist
     {
         get => _prefs.Get("settings.purist", false);

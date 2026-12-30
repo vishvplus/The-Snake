@@ -14,7 +14,7 @@ public static class ChallengeCode
     {
         ulong rules = setup.Rules == RuleSet.Retro ? 1UL : 0UL;
         ulong level = setup.Rules == RuleSet.Retro ? (ulong)setup.RetroLevel : 0UL;
-        ulong variant = setup.Rules == RuleSet.Retro ? (ulong)setup.Variant : (setup.WeeklyObstacles ? 1UL : 0UL);
+        ulong variant = setup.Rules == RuleSet.Retro ? (ulong)setup.Variant : (setup.WeeklyObstacles ? 1UL : setup.Bank ? 2UL : 0UL);
         ulong payload = (setup.Seed & Seeds.SeedMask) | (rules << 26) | (level << 27) | (variant << 31);
         ulong value = payload | ((ulong)Check(payload) << 34);
 
@@ -82,14 +82,17 @@ public static class ChallengeCode
             return true;
         }
 
-        if (level != 0 || variant > 1)
+        if (level != 0 || variant > 2)
         {
             return false;
         }
 
-        setup = variant == 1
-            ? Arenas.WeeklyArena(seed, GameMode.Challenge)
-            : Arenas.Endless(seed) with { Mode = GameMode.Challenge };
+        setup = variant switch
+        {
+            1 => Arenas.WeeklyArena(seed, GameMode.Challenge),
+            2 => Arenas.BankIt(seed) with { Mode = GameMode.Challenge },
+            _ => Arenas.Endless(seed) with { Mode = GameMode.Challenge },
+        };
         return true;
     }
 

@@ -21,6 +21,13 @@ public sealed class BattleSnapshot
 
     public List<SnakeState> Snakes { get; set; } = [];
 
+    public int ElapsedMs => BattleEngine.DurationMs - RemainingMs;
+
+    public int Rings => BattleEngine.RingsAt(ElapsedMs);
+
+    /// <summary>Time until the walls close in, or null when that is not about to happen.</summary>
+    public int? ClosingInMs => Status == BattleStatus.Running && BattleEngine.MsToNextRing(ElapsedMs) is { } ms && ms <= BattleEngine.CloseWarningMs ? ms : null;
+
     public static BattleSnapshot From(BattleEngine engine) => new()
     {
         Tick = engine.Ticks,

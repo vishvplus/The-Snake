@@ -42,6 +42,7 @@ public sealed class GamePage : ToyPage
     private readonly GameScene _scene = new();
     private readonly Steering _steering;
     private readonly ToyButton _pause;
+    private readonly ToyButton _bank;
     private readonly Grid _pausePanel;
     private readonly Grid _result = new() { IsVisible = false };
     private GameSetup _setup;
@@ -49,6 +50,8 @@ public sealed class GamePage : ToyPage
     private int _level;
     private GameEngine _engine;
     private SKImage? _still;
+    private Ghost? _ghost;
+    private View? _closeRow;
     private State _state = State.Ready;
     private double _accumulatorMs;
     private double _lastFrameMs = -1;
@@ -75,9 +78,12 @@ public sealed class GamePage : ToyPage
 
         _pause = Kit.Icon("Pause", Icons.Pause, Pause);
         _pause.HorizontalOptions = LayoutOptions.Start;
+        _bank = Kit.Primary("Bank", BankPot);
+        _bank.HorizontalOptions = _bank.VerticalOptions = LayoutOptions.Start;
         _pausePanel = BuildPausePanel();
         Layer.Children.Add(_view);
         Layer.Children.Add(_pause);
+        Layer.Children.Add(_bank);
         Layer.Children.Add(_pausePanel);
         Layer.Children.Add(_result);
 
@@ -157,6 +163,8 @@ public sealed class GamePage : ToyPage
     {
         _engine = new GameEngine(_setup);
         _scene.Engine = _engine;
+        _ghost = _settings.Ghost ? _store.Ghosts.Find(_bestKey, _setup) : null;
+        _scene.Ghost = _ghost;
         _scene.Best = _store.Progress.Best.GetValueOrDefault(_bestKey);
         _accumulatorMs = 0;
         _result.IsVisible = false;
@@ -205,6 +213,8 @@ public sealed class GamePage : ToyPage
         }
 
         _pause.Margin = new Thickness(l.HudX + l.HudWidth - 64, 14, 0, 0);
+        var bank = l.BankButton();
+        (_bank.Margin, _bank.WidthRequest) = (new Thickness(bank.X, bank.Y, 0, 0), bank.Width);
         Steering.KeepBackGestureAway(_view, l);
         Draw();
     }
@@ -231,6 +241,8 @@ public sealed class GamePage : ToyPage
     {
         _state = state;
         _stateMs = 0;
+        _bank.IsVisible = _setup.Bank && state == State.Running;
+        RefreshBank();
         if (state is State.Paused or State.Over)
         {
             _ticker.Stop(); // Nothing moves, so stop drawing to save battery.
@@ -239,6 +251,22 @@ public sealed class GamePage : ToyPage
         {
             StartTicker();
         }
+    }
+
+    /// <summary>The button is always there, and pale while there is nothing to bank.</summary>
+    private void RefreshBank() => _bank.Opacity = _engine.Pot > 0 ? 1 : 0.55;
+
+    private void BankPot()
+    {
+        if (_state != State.Running || _engine.BankPot() is not (> 0 and var banked))
+        {
+            return;
+        }
+
+        _scene.NoticeBank(banked);
+        _feedback.Play(Sfx.Golden);
+        _feedback.Buzz(20);
+        RefreshBank();
     }
 
     private void StartTicker()
@@ -265,6 +293,7 @@ public sealed class GamePage : ToyPage
             }
 
             _scene.Slide = (float)(_accumulatorMs / _engine.TickLengthMs);
+            _ghost?.Advance(_engine.ElapsedMs + _accumulatorMs);
         }
         else if (_state == State.Ending && _stateMs >= (_engine.IsWon ? GameScene.WinDelayMs : GameScene.EndDelayMs))
         {
@@ -277,17 +306,18 @@ public sealed class GamePage : ToyPage
 
     private void Tick()
     {
-        int before = _engine.Score;
+        int before = _engine.Score + _engine.Pot;
         var events = _engine.Tick();
         if (events == TickEvents.None)
         {
             return;
         }
 
-        _scene.Notice(events, _engine.Score - before);
+        _scene.Notice(events, _engine.Score + _engine.Pot - before);
+        RefreshBank();
         if (events.HasFlag(TickEvents.Ate))
         {
-            _feedback.Play(Sfx.Eat, IsRetro ? 1 : _engine.Combo);
+            _feedback.Play(Sfx.Eat, IsRetro ? 1 : _setup.Bank ? Math.Min(_engine.PotSteps, GameEngine.MaxCombo) : _engine.Combo);
             _feedback.Tick();
         }
 
@@ -428,22 +458,27 @@ public sealed class GamePage : ToyPage
         var reward = Progression.ApplyRun(_store.Progress, new RunSummary(mode, _bestKey, _engine.Score, _engine.FoodsEaten,
             _engine.MaxComboReached, _engine.PowerUpsTaken, _engine.NearMisses, _level, cleared, _setup.GoalFruits), today);
         _store.Save();
+        if (_store.Ghosts.Offer(_bestKey, _engine))
+        {
+            _store.SaveGhosts();
+        }
 
         bool happy = isLevel ? cleared : reward.NewBest || _engine.IsWon;
         int missing = _setup.GoalFruits - _engine.FoodsEaten;
         string title = isLevel ? cleared ? $"Level {_level} cleared" : $"{missing} fruit short"
-            : reward.NewBest ? "New best" : _engine.IsWon ? "You filled the board" : ModeName(_setup);
+            : reward.NewBest ? "New best" : _engine.IsWon ? "You filled the board" : IsClose(reward) ? "So close" : ModeName(_setup);
         string line = isLevel
             ? cleared ? reward.TrailGrew ? "Your snake grows another bead" : reward.Stars == 3 ? "All three stars" : "Score more for the next star"
                       : $"You ate {_engine.FoodsEaten} of {_setup.GoalFruits}"
             : mode == GameMode.DailyRun ? reward.RankedDaily ? DayText(_store.Progress.StreakDays) : "Practice. Your first try today is the one that counts"
+            : _engine.LostPot > 0 ? $"You lost {_engine.LostPot:N0} in the pot"
             : $"You ate {_engine.FoodsEaten} fruit";
 
         var notes = new List<string>();
         notes.AddRange(reward.MissionsCompleted.Select(m => $"Mission done, one star: {m.Text}"));
         notes.AddRange(reward.StopsOpened.Select(s => $"{s.Name} is open"));
         notes.AddRange(reward.LooksOpened.Select(l => $"New look in Settings: {l}"));
-        BuildResult(title, line, happy, cleared ? reward.Stars : -1, notes, Math.Max(reward.PreviousBest, _engine.Score));
+        BuildResult(title, line, happy, cleared ? reward.Stars : -1, notes, Math.Max(reward.PreviousBest, _engine.Score), !isLevel && !happy ? reward.PreviousBest : 0);
 
         // Only plausible scores are sent, and only today's first Daily Run.
         var board = IGamesService.BoardFor(mode);
@@ -469,14 +504,23 @@ public sealed class GamePage : ToyPage
         }
     }
 
+    private bool IsClose(RunReward reward) => reward.PreviousBest > 0 && _engine.Score * 5L >= reward.PreviousBest * 4L;
+
     private static string DayText(int days) => days <= 1 ? "Today's run counts. Come back tomorrow for a streak" : $"Today's run counts. {days} days in a row";
 
-    private void BuildResult(string title, string line, bool happy, int stars, List<string> notes, int best)
+    private void BuildResult(string title, string line, bool happy, int stars, List<string> notes, int best, int toBeat)
     {
         bool isLevel = _setup.Mode == GameMode.Level;
         _artProgress = _settings.ReduceMotion ? 1 : 0;
         int full = _engine.FoodsEaten, goal = _setup.GoalFruits;
         _art = new ArtView((c, toys, look, w, h) => ResultArt.Draw(c, toys, look, w, h, happy, stars, _artProgress));
+
+        ArtView Beads(int count, float filled) => new((c, toys, look, w, h) =>
+        {
+            float step = Math.Min(30, w / count);
+            GameScene.BeadRow(c, toys, look, (w - step * count) / 2, h / 2, count, step, Math.Min(26, step * 1.15f), filled * Math.Max(0.01f, _artProgress),
+                SKColor.Parse(look.Paint), SKColor.Parse(look.PaintAccent));
+        }) { HeightRequest = 32 };
 
         Label Center(Label label)
         {
@@ -497,12 +541,7 @@ public sealed class GamePage : ToyPage
         };
         if (isLevel)
         {
-            text.Children.Add(new ArtView((c, toys, look, w, h) =>
-            {
-                float step = Math.Min(30, w / goal);
-                GameScene.BeadRow(c, toys, look, (w - step * goal) / 2, h / 2, goal, step, Math.Min(26, step * 1.15f), full * Math.Max(0.01f, _artProgress),
-                    SKColor.Parse(look.Paint), SKColor.Parse(look.PaintAccent));
-            }) { HeightRequest = 32 });
+            text.Children.Add(Beads(goal, full));
         }
 
         text.Children.Add(Kit.Pair(Number(_engine.Score.ToString("N0"), "Score"),
@@ -511,6 +550,17 @@ public sealed class GamePage : ToyPage
         foreach (string note in notes)
         {
             text.Children.Add(Center(Kit.Strong(note)));
+        }
+
+        // How near this run came to the best one, right above the button to try again.
+        _closeRow = null;
+        if (toBeat > 0)
+        {
+            const int beads = 15;
+            int missing = toBeat - _engine.Score;
+            string gap = missing == 0 ? "The same as your best" : missing == 1 ? "1 point from your best" : $"{missing:N0} points from your best";
+            _closeRow = new VerticalStackLayout { Spacing = 4, Children = { Center(Kit.Strong(gap)), Beads(beads, (float)Math.Floor(beads * (double)_engine.Score / toBeat)) } };
+            text.Children.Add(_closeRow);
         }
 
         text.Children.Add(Kit.Primary(isLevel && _engine.IsWon ? "Next level" : isLevel ? "Try again" : "Play again", Again));
@@ -547,6 +597,11 @@ public sealed class GamePage : ToyPage
         }
 
         bool landscape = _result.Width > _result.Height;
+        if (_closeRow is VerticalStackLayout { Children: [_, View closeBeads] })
+        {
+            closeBeads.IsVisible = !landscape; // Sideways there is only room for the words.
+        }
+
         _resultBody.Children.Clear();
         _resultBody.RowDefinitions = landscape ? [new RowDefinition(GridLength.Star)] : [new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)];
         _resultBody.ColumnDefinitions = landscape ? [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)] : [new ColumnDefinition(GridLength.Star)];
@@ -562,7 +617,7 @@ public sealed class GamePage : ToyPage
             return;
         }
 
-        var row = text.Children.OfType<ArtView>().FirstOrDefault();
+        var row = text.Children.Concat((_closeRow as VerticalStackLayout)?.Children ?? []).OfType<ArtView>().FirstOrDefault();
         new Animation(v =>
         {
             _artProgress = (float)v;
@@ -588,7 +643,7 @@ public sealed class GamePage : ToyPage
         _setup = _setup.Mode switch
         {
             GameMode.Level => Levels.Get(_level, seed).Setup,
-            GameMode.Endless or GameMode.Retro97 => _setup with { Seed = seed },
+            GameMode.Endless or GameMode.Retro97 or GameMode.BankIt => _setup with { Seed = seed },
             _ => _setup, // Daily, weekly and shared boards stay the same for everyone.
         };
         NewGame();
@@ -616,6 +671,7 @@ public sealed class GamePage : ToyPage
         GameMode.DailyRun => "Daily Run",
         GameMode.WeeklyArena => "Weekly Arena",
         GameMode.Retro97 => $"Retro 97, {Arenas.RetroName(setup.Variant)}, speed {setup.RetroLevel}",
+        GameMode.BankIt => "Bank It",
         GameMode.Challenge => "A friend's board",
         _ => "Endless",
     };
@@ -641,6 +697,7 @@ public sealed class GamePage : ToyPage
             case GameKey.Left: Steer(Direction.Left); return true;
             case GameKey.Right: Steer(Direction.Right); return true;
             case GameKey.Pause: Pause(); return true;
+            case GameKey.Select when _setup.Bank: BankPot(); return true;
             default: return false;
         }
     }

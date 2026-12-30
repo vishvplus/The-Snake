@@ -40,6 +40,7 @@ public sealed class GameEngine
     private readonly List<GridPoint> _snake = [];
     private readonly int[,] _occupied;
     private readonly Queue<Direction> _turns = new();
+    private readonly List<TurnTaken> _taken = [];
     private long _lastNearMissMs = -NearMissCooldownMs;
     private int _foodsSincePowerUp;
 
@@ -129,6 +130,18 @@ public sealed class GameEngine
 
     public int Score { get; private set; }
 
+    /// <summary>Points that still have to be banked. Always 0 in modes without a bank.</summary>
+    public int Pot { get; private set; }
+
+    /// <summary>Fruit eaten since the last banking. Each one is worth 10 more than the one before.</summary>
+    public int PotSteps { get; private set; }
+
+    /// <summary>What was in the pot when the snake crashed.</summary>
+    public int LostPot { get; private set; }
+
+    /// <summary>Every turn with the tick it was made on. The same setup and turns always give the same run.</summary>
+    public IReadOnlyList<TurnTaken> TurnsTaken => _taken;
+
     public int Combo { get; private set; } = 1;
 
     public int MaxComboReached { get; private set; } = 1;
@@ -194,6 +207,18 @@ public sealed class GameEngine
         return true;
     }
 
+    /// <summary>Moves the pot into the score, and starts the next pot small again. Returns what was banked.</summary>
+    public int BankPot() => IsOver ? 0 : EmptyPot();
+
+    private int EmptyPot()
+    {
+        int banked = Pot;
+        Score += banked;
+        Pot = 0;
+        PotSteps = 0;
+        return banked;
+    }
+
     public TickEvents Tick()
     {
         if (IsOver)
@@ -209,6 +234,7 @@ public sealed class GameEngine
         if (_turns.Count > 0)
         {
             Heading = _turns.Dequeue();
+            _taken.Add(new TurnTaken(Ticks, Heading));
         }
 
         var next = Head.Step(Heading);
@@ -308,6 +334,7 @@ public sealed class GameEngine
         {
             IsWon = true;
             AddPoints(Setup.Rules == RuleSet.Retro ? 100 * Setup.RetroLevel : 1000);
+            EmptyPot();
             events |= TickEvents.Won;
         }
 
@@ -332,15 +359,24 @@ public sealed class GameEngine
         }
         else
         {
-            if (ComboWindowLeftMs > 0 && Combo < MaxCombo)
+            if (Setup.Bank)
             {
-                Combo++;
-                MaxComboReached = Math.Max(MaxComboReached, Combo);
-                events |= TickEvents.ComboUp;
+                // The growing pot takes the place of the combo.
+                PotSteps++;
+                AddPoints(10 * PotSteps * DoubleFactor);
             }
+            else
+            {
+                if (ComboWindowLeftMs > 0 && Combo < MaxCombo)
+                {
+                    Combo++;
+                    MaxComboReached = Math.Max(MaxComboReached, Combo);
+                    events |= TickEvents.ComboUp;
+                }
 
-            ComboWindowLeftMs = ComboWindowMs;
-            AddPoints(10 * Combo * DoubleFactor);
+                ComboWindowLeftMs = ComboWindowMs;
+                AddPoints(10 * Combo * DoubleFactor);
+            }
 
             if (FoodsEaten % FoodsPerGolden == 0 && Golden is null && SpawnCell() is { } goldenCell)
             {
@@ -578,11 +614,23 @@ public sealed class GameEngine
 
     private bool InBounds(GridPoint p) => p.X >= 0 && p.Y >= 0 && p.X < Setup.Width && p.Y < Setup.Height;
 
-    private void AddPoints(int points) => Score = (int)Math.Min(int.MaxValue, (long)Score + points);
+    private void AddPoints(int points)
+    {
+        if (Setup.Bank)
+        {
+            Pot += points;
+        }
+        else
+        {
+            Score = (int)Math.Min(int.MaxValue, (long)Score + points);
+        }
+    }
 
     private TickEvents Die(TickEvents events)
     {
         IsDead = true;
+        LostPot = Pot;
+        Pot = 0;
         PreviousTail = null;
         return events | TickEvents.Died;
     }

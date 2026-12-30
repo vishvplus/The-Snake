@@ -61,6 +61,7 @@ public enum GameMode
     Challenge,
     Retro97,
     Level,
+    BankIt,
 }
 
 public enum PowerUpKind

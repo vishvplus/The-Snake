@@ -53,6 +53,9 @@ public sealed class SettingsPage : ToyPage
             new Segments(["Sound on", "Sound off"], _settings.Sound ? 0 : 1, i => _settings.Sound = i == 0),
             new Segments(["Vibration on", "Vibration off"], _settings.Vibration ? 0 : 1, i => _settings.Vibration = i == 0),
             new Segments(["Full motion", "Less motion"], _settings.ReduceMotion ? 1 : 0, i => _settings.ReduceMotion = i == 1));
+        Section("Race your best run",
+            new Segments(["Ghost on", "Ghost off"], _settings.Ghost ? 0 : 1, i => _settings.Ghost = i == 0),
+            Kit.Body("A faint snake plays your best run again on the same board, in Daily Run, Weekly Arena and friend codes."));
         Section("Break reminder",
             new Segments(["Off", "30 minutes", "1 hour"], Math.Max(0, Array.IndexOf(BreakMinutes, _settings.BreakReminderMinutes)), i => _settings.BreakReminderMinutes = BreakMinutes[i]));
 

@@ -26,7 +26,8 @@ public sealed record GameSetup(
     bool WeeklyObstacles = false,
     int TurnQueueSize = 2,
     int GoalFruits = 0,
-    int StartTickMs = GameEngine.ModernStartTickMs)
+    int StartTickMs = GameEngine.ModernStartTickMs,
+    bool Bank = false)
 {
     public GridPoint Start => new(Width / 2, Height / 2);
 }
@@ -44,6 +45,9 @@ public static class Arenas
 
     public static GameSetup Endless(uint seed, int width = StandardWidth, int height = StandardHeight) =>
         new(GameMode.Endless, RuleSet.Modern, width, height, Wrap: true, NoObstacles, seed);
+
+    /// <summary>Points wait in a pot until the player banks them. A crash loses the pot.</summary>
+    public static GameSetup BankIt(uint seed) => Endless(seed) with { Mode = GameMode.BankIt, Bank = true };
 
     public static GameSetup DailyRun(DateOnly utcDate) =>
         new(GameMode.DailyRun, RuleSet.Modern, StandardWidth, StandardHeight, Wrap: true, NoObstacles, Seeds.Daily(utcDate));

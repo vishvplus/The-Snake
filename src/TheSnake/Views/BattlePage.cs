@@ -58,6 +58,7 @@ public sealed class BattlePage : ToyPage
     private double _sinceStateMs;
     private double _countdownLeftMs;
     private double _lastFrameMs = -1;
+    private bool _warned;
     private SKImage? _still;
 
     // Lobby.
@@ -111,7 +112,7 @@ public sealed class BattlePage : ToyPage
             Children =
             {
                 _status,
-                Kit.Panel(new VerticalStackLayout { Spacing = 8, Children = { Kit.Strong("Your name"), nameBox, Kit.Body("Two to four phones in the same room. It works without internet, over Bluetooth and Wi Fi.") } }),
+                Kit.Panel(new VerticalStackLayout { Spacing = 8, Children = { Kit.Strong("Your name"), nameBox, Kit.Body("Two to four phones in the same room. It works without internet, over Bluetooth and Wi Fi. The walls close in after 45 seconds.") } }),
                 _choose, _listTitle, _list, _listHint, _start, _cancel,
             },
         };
@@ -167,6 +168,7 @@ public sealed class BattlePage : ToyPage
         }
 
         _scene.Look = ThemeManager.Current;
+        _scene.ReduceMotion = _settings.ReduceMotion;
         _scene.Resize(w, h, d, _settings.Controls == ControlScheme.DPad, _settings.LeftHand);
         using (var surface = SKSurface.Create(new SKImageInfo((int)MathF.Ceiling(w * d), (int)MathF.Ceiling(h * d), SKColorType.Rgba8888, SKAlphaType.Premul)))
         {
@@ -593,7 +595,19 @@ public sealed class BattlePage : ToyPage
 
         if (_scene.Snapshot is { } s)
         {
-            _timer.Text = TimeSpan.FromMilliseconds(s.RemainingMs).ToString(@"m\:ss");
+            var closing = _mode == Mode.Playing ? s.ClosingInMs : null;
+            _timer.Text = closing is { } ms ? $"Walls in {(int)Math.Ceiling(ms / 1000.0)}" : TimeSpan.FromMilliseconds(s.RemainingMs).ToString(@"m\:ss");
+            if (closing is not null && !_warned)
+            {
+                _feedback.Play(Sfx.Critter);
+                _feedback.Buzz(40);
+            }
+
+            _warned = closing is not null;
+            if (s.Rings != _scene.StillRings)
+            {
+                Arrange();
+            }
         }
 
         Draw();
@@ -738,7 +752,7 @@ public sealed class BattlePage : ToyPage
                     _list.Children.Add(join);
                 }
 
-                _listHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure your friend has tapped Create." : "Tap a battle to join.";
+                _listHint.Text = _foundHosts.Count == 0 ? "Searching. Make sure your friend has tapped Create and has the same version of the game." : "Tap a battle to join.";
                 _listHint.IsVisible = true;
                 break;
 

@@ -194,6 +194,7 @@ public sealed class HomePage : ToyPage
         [
             Mode("Endless", () => Start(Arenas.Endless(NewSeed()), "endless")),
             Mode("Retro 97", () => _ = ChooseRetroAsync()),
+            Mode("Bank It", () => _ = StartBankAsync()),
             Mode("Nearby Battle", () => Open(() => new BattlePage())),
             .. Progression.Stops.Where(s => Progression.IsOpen(Progress, s)).Select(s => Mode(s.Name, () => StartStop(s))),
         ];
@@ -269,6 +270,24 @@ public sealed class HomePage : ToyPage
         }
     }
 
+    /// <summary>The one rule that is new to everyone is explained once, before the first game.</summary>
+    private async Task StartBankAsync()
+    {
+        if (!Preferences.Default.Get("bank.explained", false))
+        {
+            bool play = await Sheets.ShowAsync<bool>("Bank It", "Fruit fills a pot, and each one is worth more than the last. Tap Bank to keep the pot and start a new one. Crash first and the pot is gone.",
+                h => [Kit.Primary("Play", () => h.Close(true))]);
+            if (!play)
+            {
+                return;
+            }
+
+            Preferences.Default.Set("bank.explained", true);
+        }
+
+        Start(Arenas.BankIt(NewSeed()), "bank");
+    }
+
     private void Start(GameSetup setup, string bestKey) => Open(() => new GamePage(setup, bestKey));
 
     private void Open(Func<Page> page)
@@ -322,6 +341,11 @@ public sealed class HomePage : ToyPage
             Progress.Best.TryGetValue("endless", out int endless);
             Progress.Best.TryGetValue("daily", out int daily);
             var bests = new VerticalStackLayout { Spacing = 10, Children = { Kit.Row(Kit.Strong("Endless best"), Kit.Body(endless.ToString("N0"))) } };
+            if (Progress.Best.TryGetValue("bank", out int bank))
+            {
+                bests.Children.Add(Kit.Row(Kit.Strong("Bank It best"), Kit.Body(bank.ToString("N0"))));
+            }
+
             if (Progression.IsOpen(Progress, Progression.DailyRun))
             {
                 bests.Children.Add(Kit.Row(Kit.Strong("Daily Run best"), Kit.Body(daily.ToString("N0"))));

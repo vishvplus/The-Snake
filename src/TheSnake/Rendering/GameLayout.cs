@@ -19,6 +19,9 @@ public sealed record GameLayout(
     /// <summary>The pad takes touches a little outside its edge.</summary>
     public const float PadReach = 1.2f;
 
+    /// <summary>Extra room above the pad for the Bank button on sideways screens.</summary>
+    public const float BankHeight = 66;
+
     /// <summary>A resting thumb on the middle of the pad does nothing.</summary>
     public const float PadDeadCentre = 14;
 
@@ -55,6 +58,22 @@ public sealed record GameLayout(
         float inset = Math.Min(20 + r * PadReach, zw / 2);
         float px = landscape ? zx + zw / 2 : leftHand ? zx + inset : zx + zw - inset;
         return new GameLayout(width, height, landscape, cell, bx, by, cell * cols, cell * rows, hudX, hudW, zx, zy, zw, zh, px, zy + zh / 2 - 2, r);
+    }
+
+    /// <summary>Where the Bank button goes: beside the pad, or above it on sideways screens.</summary>
+    public (float X, float Y, float Width) BankButton()
+    {
+        if (Landscape)
+        {
+            return (HudX + 16, ZoneY - BankHeight, HudWidth - 32);
+        }
+
+        const float height = 64;
+        bool right = PadX > ZoneX + ZoneWidth / 2;
+        float free = HasPad ? (right ? PadX : ZoneWidth - PadX) - PadRadius - 26 : 150;
+        float width = Math.Min(170, free);
+        float x = right ? ZoneX + 16 : ZoneX + ZoneWidth - 16 - width;
+        return (x, PadY - height / 2, width);
     }
 
     public bool InPad(float x, float y) => HasPad && MathF.Sqrt((x - PadX) * (x - PadX) + (y - PadY) * (y - PadY)) < PadRadius * PadReach;

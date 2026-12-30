@@ -50,7 +50,8 @@ public sealed class NearbyPermissions : Permissions.BasePlatformPermission
 /// </summary>
 public sealed class NearbyConnectionsService : INearbyService
 {
-    private const string ServiceId = "com.vishvplus.thesnakegame.battle";
+    /// <summary>The number goes up when the battle rules change, so phones with different rules never meet.</summary>
+    private const string ServiceId = "com.vishvplus.thesnakegame.battle2";
 
     private readonly Dictionary<string, string> _pendingNames = [];
     private IConnectionsClient? _client;
