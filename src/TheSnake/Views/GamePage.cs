@@ -470,7 +470,7 @@ public sealed class GamePage : ToyPage
         string line = isLevel
             ? cleared ? reward.TrailGrew ? "Your snake grows another bead" : reward.Stars == 3 ? "All three stars" : "Score more for the next star"
                       : $"You ate {_engine.FoodsEaten} of {_setup.GoalFruits}"
-            : mode == GameMode.DailyRun ? reward.RankedDaily ? DayText(_store.Progress.StreakDays) : "Practice. Your first try today is the one that counts"
+            : mode == GameMode.DailyRun ? reward.RankedDaily ? DayText(_store.Progress.StreakDays) : "Practice. Only today's first try counts"
             : _engine.LostPot > 0 ? $"You lost {_engine.LostPot:N0} in the pot"
             : $"You ate {_engine.FoodsEaten} fruit";
 
