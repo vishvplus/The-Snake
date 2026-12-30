@@ -72,6 +72,12 @@ public sealed class Steering
                 break;
 
             case SKTouchAction.Released or SKTouchAction.Cancelled when id == _finger:
+                // A quick flick on a busy phone can end before any movement is reported, so the end counts too.
+                if (action == SKTouchAction.Released && Enabled && !_onPad && _swipe.Move(x, y) is { } last)
+                {
+                    Turned?.Invoke(last);
+                }
+
                 Release();
                 break;
         }
